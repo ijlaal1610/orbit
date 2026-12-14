@@ -144,3 +144,80 @@ def test_disabling_receiver_profile_stops_an_active_capture(tmp_path, monkeypatc
     result = manager.tick(mission, signal, "NOAA 19", pass_end, now)
     assert result["state"] == "stopped"
     assert "disabled" in result["message"]
+
+
+def test_receiver_automatically_runs_a_multi_segment_pass_and_decode_queue(tmp_path, monkeypatch):
+    from orbit import receiver
+    from orbit.segment_store import SegmentLedger
+
+    mission, now = _mission(tmp_path)
+    mission["scheduled_end"] = (now + timedelta(seconds=1000)).isoformat()
+    save_receiver_profile(tmp_path, {"enabled": True, "sample_rate": 250000,
+        "maximum_duration_seconds": 480})
+
+    class MultiCaptureManager:
+        def __init__(self):
+            self.jobs = {}
+            self.started = []
+
+        def start(self, payload):
+            capture_id = f"{len(self.started) + 1:012x}"
+            job = {"id": capture_id, "status": "capturing",
+                   "started_at": now.isoformat(), "backend": "rtl_sdr",
+                   "file": f"capture-{capture_id}.cu8", **payload}
+            self.started.append(job)
+            self.jobs[capture_id] = job
+            return job
+
+        def get(self, capture_id):
+            job = dict(self.jobs[capture_id])
+            started_at = datetime.fromisoformat(job["started_at"])
+            job.update({"status": "completed",
+                        "completed_at": (started_at + timedelta(seconds=job["duration_seconds"])).isoformat(),
+                        "actual_bytes": 1000000})
+            return job
+
+        def stop(self, capture_id):
+            self.jobs[capture_id]["status"] = "stopped"
+
+    class QueueSatDumpManager(FakeSatDumpManager):
+        def __init__(self, data_dir):
+            super().__init__(data_dir)
+            self.started = []
+            self.status = "completed"
+            self.next_id = 0
+
+        def start(self, capture_manager, capture_id, pipeline_id, profile_id=None, parameters=None):
+            self.next_id += 1
+            job_id = f"{self.next_id:012x}"
+            self.started.append({"capture_id": capture_id, "pipeline_id": pipeline_id,
+                                 "profile_id": profile_id, "parameters": parameters})
+            return {"id": job_id, "status": "queued"}
+
+        def get(self, job_id):
+            return {"id": job_id, "status": self.status}
+
+    monkeypatch.setattr(receiver, "discover_devices", lambda: {
+        "devices": [{"backend": "rtl_sdr"}], "tools": {"rtl_sdr": True}, "warnings": []})
+    capture = MultiCaptureManager()
+    decoder = QueueSatDumpManager(tmp_path)
+    manager = ReceiverAutomation(tmp_path, capture, decoder)
+    signal = {"frequency_hz": 137500000, "modulation": "APT"}
+    pass_end = datetime.fromisoformat(mission["scheduled_end"])
+
+    assert manager.tick(mission, signal, "NOAA 19", pass_end, now)["state"] == "capturing"
+    manager.tick(mission, signal, "NOAA 19", pass_end, now)
+    manager.tick(mission, signal, "NOAA 19", pass_end, now)
+    completed_capture = manager.tick(mission, signal, "NOAA 19", pass_end, now)
+    assert completed_capture["capture_state"] == "complete"
+    assert len(capture.started) == 3
+
+    for _ in range(6):
+        manager.tick(mission, signal, "NOAA 19", pass_end, now)
+
+    manifest = SegmentLedger(tmp_path).get(mission["id"])
+    assert [item["status"] for item in manifest["segments"]] == ["captured"] * 3
+    assert [item["status"] for item in manifest["decoder_queue"]] == ["completed"] * 3
+    assert len(decoder.started) == 3
+    assert len([item for item in list_observation_assets(tmp_path, mission["id"])
+                if item["asset_type"] == "capture"]) == 3
