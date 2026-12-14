@@ -47,6 +47,17 @@ FastAPI application ---- Configuration / station profile
 4. The dashboard displays history and filters by status; API clients can export CSV or JSON.
 5. Stored timestamps are normalised to UTC. The local database is created automatically in `ORBIT_DATA_DIR`.
 
+## Phase 3 receive-only capture flow
+
+1. The device discovery endpoint checks optional SoapySDR bindings and the RTL-SDR command-line tools without transmitting.
+2. A capture request is validated against frequency, sample-rate, duration, and estimated file-size limits.
+3. The simulator writes explicitly labelled synthetic bytes, or the RTL-SDR backend invokes rtl_sdr with an argument list and no shell.
+4. Raw unsigned 8-bit interleaved I/Q samples and JSON metadata are stored under ORBIT_DATA_DIR/captures.
+5. Capture status and download endpoints expose the local recording to the dashboard.
+6. SatDump is only detected as an installed tool at this stage; decoder execution and payload-specific profiles remain future work.
+
+Only one capture may run at a time. The current API is intended for localhost use and is not an authenticated multi-user service.
+
 ## Storage
 
 - Orbital catalogue cache: local JSON under `ORBIT_DATA_DIR`.
