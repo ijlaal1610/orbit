@@ -17,7 +17,10 @@ from orbit.tracking import doppler_corrected_frequency_hz
 from orbit.observations import link_observation_asset
 from orbit.sdr import MAX_CAPTURE_BYTES, SDRException, discover_devices
 from orbit.satdump import SatDumpException
-from orbit.satdump_products import list_products\nfrom orbit.segment_runner import SegmentCaptureCoordinator, SegmentExecutionError\nfrom orbit.segment_store import SegmentLedger, SegmentLedgerError\nfrom orbit.decoder_worker import SatDumpQueueWorker
+from orbit.satdump_products import list_products
+from orbit.segment_runner import SegmentCaptureCoordinator, SegmentExecutionError
+from orbit.segment_store import SegmentLedger, SegmentLedgerError
+from orbit.decoder_worker import SatDumpQueueWorker
 
 
 NOAA_NORAD_TO_NUMBER = {
