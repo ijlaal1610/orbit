@@ -8,12 +8,15 @@
 
 ## Phase 1 — Software-only tracking
 - [x] Python package and configuration skeleton.
-- [x] FastAPI service skeleton.
+- [x] FastAPI service and documented endpoints.
 - [x] Skyfield-based pass prediction module.
 - [x] CelesTrak catalogue refresh and local cache.
-- [x] Basic browser dashboard.
+- [x] Browser dashboard.
+- [x] Search catalogue by name, NORAD ID and international designator.
+- [x] Calculate current sub-satellite positions from cached OMM data.
+- [x] Interactive 3D Earth view with satellite markers.
 - [ ] Validate pass predictions against an established tracker at the installation site.
-- [ ] Add automated tests and CI.
+- [ ] Add automated tests for orbital position calculations and API integration.
 
 ## Phase 2 — Observatory operations
 - [ ] SQLite observation database.
