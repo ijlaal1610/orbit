@@ -7,7 +7,8 @@ Phase 3 provides:
 - Optional SoapySDR device enumeration when the Python bindings are installed.
 - RTL-SDR device probing using rtl_test when available.
 - RTL-SDR raw I/Q recording through rtl_sdr.
-- A synthetic simulator that works without an SDR device.
+- A synthetic narrowband carrier plus noise simulator that works without an SDR device.
+- FFT spectrum and waterfall analysis from completed I/Q recordings.
 - Local JSON metadata and raw I/Q downloads.
 - Dashboard and REST controls for centre frequency, sample rate, capture duration, and optional gain.
 
