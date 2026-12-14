@@ -16,14 +16,18 @@
 - [x] Calculate current sub-satellite positions from cached OMM data.
 - [x] Interactive 3D Earth view with satellite markers.
 - [ ] Validate pass predictions against an established tracker at the installation site.
-- [ ] Add automated tests for orbital position calculations and API integration.
+- [ ] Add automated tests for orbital calculations and API integration.
 
 ## Phase 2 — Observatory operations
-- [ ] SQLite observation database.
-- [ ] Mission and pass scheduling.
-- [ ] Observation notes and event timeline.
-- [ ] Data freshness and source provenance indicators.
-- [ ] Export observation sessions as CSV/JSON.
+- [x] Local SQLite observation database.
+- [x] Schedule observation sessions with satellite and time-window metadata.
+- [x] Track planned, observing, completed, and skipped sessions.
+- [x] Store notes and actual observation start/end times.
+- [x] Preserve orbital data source and epoch provenance per session.
+- [x] Observation history and status filtering in the dashboard.
+- [x] Export observation history as CSV and JSON.
+- [ ] Add automatic pass-to-session scheduling from predicted pass results.
+- [ ] Add richer event timeline and observation attachments.
 
 ## Phase 3 — Receive-only payloads
 - [ ] SDR device discovery and capability reporting.
