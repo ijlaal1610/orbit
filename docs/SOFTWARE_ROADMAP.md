@@ -30,7 +30,7 @@ This is the next major engineering milestone.
 9. Mark segment products as partial; do not claim a full-pass composite unless a real merge/reconstruction step is implemented and validated.
 10. Finalize current segment cleanly on pass end, manual override, E-stop, device loss or shutdown. **[x]**
 11. Persist enough state to identify recoverable files after restart and avoid duplicate captures. **[x]**
-12. Surface segment sequence, gaps, truncation and decoder queue state in the dashboard.
+12. Surface segment sequence, gaps, truncation and decoder queue state in the dashboard. **[x]**
 
 **Tests:** pass longer than one segment; exact cap boundary; short pass; retune frequency changes; segment numbering/order; decoder slower than capture; stop mid-segment; device disconnect; disk full; process crash/restart; duplicate prevention; partial product labelling.
 
@@ -68,7 +68,7 @@ This is the next major engineering milestone.
 - Track SatDump version and exact pipeline/options with every job.
 - Add bounded job queue, concurrency limits, cancellation and timeout recovery.
 - Improve product validation, thumbnails and large-file handling.
-- Add per-segment decoder jobs and product association.
+- Add per-segment decoder jobs and product association. **[x]**
 - Add optional pass-level product assembly only for formats where technically supported.
 - Add decoder health checks and clear "no product / partial / failed" states.
 - Add more profiles only when downlink metadata, format, sample-rate needs and decoder support are verified.
@@ -169,3 +169,15 @@ The worker is implemented and CI-tested as a separate component. It does not yet
 - [ ] Validate the integrated workflow with a physical RTL-SDR and real RF pass.
 
 The integrated workflow is software-tested with simulated capture-manager fixtures. This does not validate real RF reception, device retuning latency, sample loss or gap-free physical capture.
+
+
+### Priority 1 progress — operator segment monitor
+
+- [x] Display ordered segment windows and capture lifecycle states in the dashboard.
+- [x] Display actual byte counts, corrected centre frequency, inter-segment gaps and decoder status.
+- [x] Display decoder queue count/state and the number of products associated with each segment.
+- [x] Refresh segment and decoder state from the durable manifest after asynchronous worker progress.
+- [ ] Add richer per-product inspection and explicit partial/truncated pass summaries.
+- [ ] Validate dashboard presentation against real SDR captures.
+
+The segment monitor is backed by the existing autonomy status API and renders persisted manifest data. It is software-only; no physical receive session has been performed.

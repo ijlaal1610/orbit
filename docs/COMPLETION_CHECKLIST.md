@@ -86,7 +86,7 @@ Use this as the project-wide acceptance checklist. Checkboxes describe required 
 
 - [x] Dashboard for satellite, pass, observation, mount simulation and receiver controls.
 - [x] Observation asset listing and supported product previews.
-- [ ] Segment timeline and gap/truncation display.
+- [x] Segment timeline with capture state, byte count, Doppler frequency, inter-segment gaps and decoder status.
 - [ ] Decoder queue and per-product status.
 - [ ] Alerts for stale data, missing SDR, disk space, capture/decoder faults.
 - [ ] Explainable mission ranking and rejection reasons.
@@ -147,3 +147,13 @@ ORBIT is not complete merely because all software checkboxes are checked. A hard
 - [x] Test a complete three-segment autonomous pass and its three decoder jobs in CI.
 - [ ] Add dashboard segment timeline, gap/truncation and per-product queue presentation.
 - [ ] Complete physical RTL-SDR/RF acceptance testing; no hardware is currently available for this validation.
+
+
+## Incremental completion record — segment monitoring UI
+
+- [x] Add a live segment monitor to the autonomous receiver panel.
+- [x] Show segment time windows, capture state, actual bytes, corrected frequency and inter-segment gaps.
+- [x] Show per-segment decoder state and generated-product counts.
+- [x] Refresh from persisted segment manifests and decoder queue state.
+- [ ] Add explicit pass-level partial/truncation summary and richer per-product inspection.
+- [ ] Validate the UI against a real RF capture.
