@@ -65,6 +65,8 @@ class ReceiverAutomation:
         self._capture_truncated = False
         self._last_completed_observation_id: int | None = None
         self._status: dict[str, Any] = self._load_status()
+        previous_id = self._status.get("observation_id")
+        self._last_completed_observation_id = int(previous_id) if isinstance(previous_id, int) else None
 
     def _load_status(self) -> dict[str, Any]:
         path = self.data_dir / "autonomous_receiver_status.json"
@@ -75,7 +77,8 @@ class ReceiverAutomation:
                     "hardware_connected": False}
         if status.get("state") in {"capturing", "queued", "decoding"}:
             return {"state": "interrupted", "message": "The server restarted during a receiver job; inspect capture history before resuming.",
-                    "hardware_connected": False, "previous_capture_id": status.get("capture_id")}
+                    "hardware_connected": False, "previous_capture_id": status.get("capture_id"),
+                    "observation_id": status.get("observation_id")}
         return status
 
     def _save_status(self) -> None:
@@ -195,6 +198,12 @@ class ReceiverAutomation:
             except (ValueError, KeyError):
                 pass
             if self._decoder_profile_id:
+                if self._decoder_profile_id == "noaa_apt" and "start_timestamp" not in self._decoder_parameters:
+                    try:
+                        started = datetime.fromisoformat(capture["started_at"].replace("Z", "+00:00"))
+                        self._decoder_parameters["start_timestamp"] = int(started.timestamp())
+                    except (KeyError, TypeError, ValueError):
+                        pass
                 try:
                     job = self.satdump_manager.start(
                         self.capture_manager, self._capture_id,
@@ -211,6 +220,7 @@ class ReceiverAutomation:
                 except SatDumpException as exc:
                     self._status.update({"state": "capture_complete_decoder_unavailable",
                         "message": f"Capture saved, but automatic decoding could not start: {exc}"})
+                    self._last_completed_observation_id = int(mission["id"])
             else:
                 self._status.update({"state": "capture_complete_no_decoder",
                     "message": "Capture saved. No supported automatic decoder profile matches this signal."})
@@ -260,6 +270,17 @@ class ReceiverAutomation:
             self._status.update({"state": "stopped", "message": reason})
             if self._observation_id is not None:
                 self._last_completed_observation_id = self._observation_id
+            if self._capture_id:
+                try:
+                    deadline = time.monotonic() + 2.0
+                    capture = self.capture_manager.get(self._capture_id)
+                    while capture.get("status") in {"queued", "capturing"} and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                        capture = self.capture_manager.get(self._capture_id)
+                    if capture.get("status") == "stopped" and self._observation_id is not None:
+                        link_observation_asset(self.data_dir, self._observation_id, "capture", self._capture_id)
+                except (KeyError, ValueError, TypeError):
+                    pass
             self._capture_id = None
             self._save_status()
             return dict(self._status)
