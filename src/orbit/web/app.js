@@ -324,10 +324,11 @@ async function loadSatdumpJobs() {
   for (const job of data.jobs) {
     const card = document.createElement("article"); card.className = "observation-card";
     const heading = document.createElement("div"); heading.className = "observation-title";
-    const name = document.createElement("strong"); name.textContent = job.pipeline_id + " · capture " + job.capture_id;
+    const name = document.createElement("strong"); name.textContent = (job.profile_name || job.pipeline_id) + " · capture " + job.capture_id;
     const state = document.createElement("span"); state.className = "state state-" + (job.status === "completed" ? "completed" : "planned"); state.textContent = job.status;
     heading.append(name,state); card.appendChild(heading);
     const note = document.createElement("p"); note.className = "muted"; note.textContent = job.error || job.note || ""; card.appendChild(note);
+    if (job.parameters && Object.keys(job.parameters).length) { const params = document.createElement("small"); params.className = "provenance"; params.textContent = "Parameters: " + Object.entries(job.parameters).map(([key,value]) => key + "=" + value).join(", "); card.appendChild(params); }
     if (job.stderr) { const stderr = document.createElement("small"); stderr.className = "error"; stderr.textContent = job.stderr.slice(-1200); card.appendChild(stderr); }
     if (job.stdout) { const stdout = document.createElement("small"); stdout.textContent = job.stdout.slice(-1200); card.appendChild(stdout); }
     host.appendChild(card);
