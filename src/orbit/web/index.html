@@ -39,6 +39,29 @@
       </div>
       <div id="observation-list" class="observation-list"><p class="muted">No observation sessions yet.</p></div>
     </section>
+    <section class="panel" id="autonomy-panel">
+      <div class="panel-heading"><div><p class="eyebrow">MISSION INTELLIGENCE / AUTONOMY</p><h2>Autonomous receive planner</h2></div><span class="mount-mode">RECEIVE ONLY</span></div>
+      <p class="muted">ORBIT will only schedule a satellite when its curated signal metadata matches both the configured antenna and receiver. Do not enable autonomy until these values describe your actual equipment. Orbital elements do not contain radio-frequency compatibility data.</p>
+      <div class="form-grid">
+        <label>Profile name<input id="autonomy-profile-name" maxlength="100" value="Unconfigured receive station"></label>
+        <label>Minimum pass elevation (°)<input id="autonomy-min-elevation" type="number" min="0" max="90" value="10"></label>
+        <label>Antenna minimum frequency (Hz)<input id="autonomy-ant-min" type="number" min="1" step="1" placeholder="Configure actual antenna"></label>
+        <label>Antenna maximum frequency (Hz)<input id="autonomy-ant-max" type="number" min="1" step="1" placeholder="Configure actual antenna"></label>
+        <label>Receiver minimum frequency (Hz)<input id="autonomy-rx-min" type="number" min="1" step="1" placeholder="Configure actual SDR"></label>
+        <label>Receiver maximum frequency (Hz)<input id="autonomy-rx-max" type="number" min="1" step="1" placeholder="Configure actual SDR"></label>
+        <label>Supported modulations (comma separated)<input id="autonomy-modulations" placeholder="e.g. APT, FM"></label>
+        <label>Supported polarizations (comma separated)<input id="autonomy-polarizations" placeholder="e.g. RHCP, LHCP, VERTICAL"></label>
+      </div>
+      <label class="inline-check"><input id="autonomy-enabled" type="checkbox"> Enable autonomous mission scheduling (opt-in)</label>
+      <div class="form-actions"><button id="autonomy-save-button" type="button">Save equipment profile</button><button id="autonomy-evaluate-button" type="button" class="secondary">Evaluate next 48 hours</button><button id="autonomy-schedule-button" type="button" disabled>Schedule compatible missions</button></div>
+      <p id="autonomy-message" class="message" role="status">Loading station profile…</p>
+      <details><summary>Satellite signal catalogue (advanced)</summary>
+        <p class="muted">Supply verified, receive-only signal details keyed by NORAD ID. Example: {"12345":[{"frequency_hz":137500000,"modulation":"APT","polarization":"RHCP","source":"verified reference"}]}. Do not enter guessed frequencies.</p>
+        <label>Signal metadata JSON<textarea id="autonomy-signals-json" rows="7" spellcheck="false">{"satellites":{}}</textarea></label>
+        <button id="autonomy-signals-save-button" type="button" class="secondary">Save signal catalogue</button>
+      </details>
+      <div id="autonomy-candidates" class="observation-list"><p class="muted">No evaluation run yet.</p></div>
+    </section>
     <section class="panel" id="mount-panel"><div class="panel-heading"><div><p class="eyebrow">MOUNT CONTROL / MOTORISATION DEVELOPMENT</p><h2>Azimuth / elevation simulator</h2></div><span class="mount-mode">SIMULATION ONLY</span></div>
       <p class="muted">Software model only. No motors, GPIO, serial ports, USB devices or physical mount are connected. Test pointing geometry, slew behaviour and safety interlocks here.</p>
       <div class="mount-status-grid">

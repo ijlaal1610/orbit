@@ -687,3 +687,88 @@ async function renderSatdumpProducts(job) {
     const note = document.createElement("p"); note.className = "muted"; note.textContent = "Product listing unavailable: " + error.message; section.appendChild(note); host.appendChild(section);
   }
 }
+
+
+async function loadAutonomyProfile() {
+  try {
+    const [profile, signals] = await Promise.all([api("/api/autonomy/profile"), api("/api/autonomy/signals")]);
+    $("autonomy-profile-name").value = profile.profile_name || "";
+    $("autonomy-min-elevation").value = profile.minimum_elevation_deg ?? 10;
+    const ant = profile.antenna_bands_hz?.[0] || {};
+    const rx = profile.receiver_bands_hz?.[0] || {};
+    $("autonomy-ant-min").value = ant.min ?? "";
+    $("autonomy-ant-max").value = ant.max ?? "";
+    $("autonomy-rx-min").value = rx.min ?? "";
+    $("autonomy-rx-max").value = rx.max ?? "";
+    $("autonomy-modulations").value = (profile.modulations || []).join(", ");
+    $("autonomy-polarizations").value = (profile.polarizations || []).join(", ");
+    $("autonomy-enabled").checked = !!profile.enabled;
+    $("autonomy-signals-json").value = JSON.stringify(signals, null, 2);
+    $("autonomy-message").textContent = profile.configured
+      ? (profile.enabled ? "Profile configured · autonomous scheduling enabled." : "Profile configured · autonomy remains disabled.")
+      : "No equipment profile configured. Planning is safely blocked until real capabilities are entered.";
+  } catch (error) { $("autonomy-message").textContent = error.message; }
+}
+
+$("autonomy-save-button").addEventListener("click", async () => {
+  const number = (id) => $(id).value === "" ? null : Number($(id).value);
+  const antMin = number("autonomy-ant-min"), antMax = number("autonomy-ant-max");
+  const rxMin = number("autonomy-rx-min"), rxMax = number("autonomy-rx-max");
+  const bands = (low, high) => low === null || high === null ? [] : [{min:low,max:high}];
+  try {
+    const profile = await api("/api/autonomy/profile", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      profile_name:$("autonomy-profile-name").value,
+      minimum_elevation_deg:number("autonomy-min-elevation"),
+      antenna_bands_hz:bands(antMin,antMax), receiver_bands_hz:bands(rxMin,rxMax),
+      modulations:$("autonomy-modulations").value.split(",").map(v=>v.trim()).filter(Boolean),
+      polarizations:$("autonomy-polarizations").value.split(",").map(v=>v.trim()).filter(Boolean),
+      enabled:$("autonomy-enabled").checked
+    })});
+    $("autonomy-message").textContent = profile.configured
+      ? "Equipment profile saved. " + (profile.enabled ? "Autonomous scheduling is enabled." : "Autonomous scheduling is disabled.")
+      : "Saved, but missing antenna or receiver bands. Mission selection remains blocked.";
+  } catch (error) { $("autonomy-message").textContent = error.message; }
+});
+
+$("autonomy-signals-save-button").addEventListener("click", async () => {
+  try {
+    const data = JSON.parse($("autonomy-signals-json").value);
+    const saved = await api("/api/autonomy/signals", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+    $("autonomy-signals-json").value = JSON.stringify(saved, null, 2);
+    $("autonomy-message").textContent = "Signal catalogue saved · " + Object.keys(saved.satellites).length + " satellite entries.";
+  } catch (error) { $("autonomy-message").textContent = "Signal catalogue error: " + error.message; }
+});
+
+$("autonomy-evaluate-button").addEventListener("click", async () => {
+  const host = $("autonomy-candidates");
+  host.textContent = "Evaluating visible passes and station compatibility…";
+  try {
+    const data = await api("/api/autonomy/evaluate?hours=48");
+    host.replaceChildren();
+    const summary = document.createElement("p");
+    summary.textContent = data.eligible_count + " compatible opportunity(s) · " + data.rejected_count + " incompatible pass(es) rejected.";
+    host.appendChild(summary);
+    if (data.blocked_reason) { const note = document.createElement("p"); note.className="muted"; note.textContent=data.blocked_reason; host.appendChild(note); }
+    for (const item of data.candidates || []) {
+      const card = document.createElement("article"); card.className="observation-card";
+      const title = document.createElement("strong"); title.textContent=item.satellite_name + " · NORAD " + item.norad_id; card.appendChild(title);
+      const detail = document.createElement("p"); detail.className="muted";
+      detail.textContent="Rise " + fmt(item.rise) + " · culmination " + fmt(item.culmination) + " · set " + fmt(item.set) + " · peak " + item.maximum_elevation_deg.toFixed(1) + "° · score " + item.score;
+      card.appendChild(detail);
+      const signals = document.createElement("small"); signals.textContent=item.compatible_signals.map(s=>Math.round(s.frequency_hz/1000)+" kHz "+s.modulation+" "+s.polarization).join(" · "); card.appendChild(signals);
+      host.appendChild(card);
+    }
+    $("autonomy-schedule-button").disabled = !data.eligible_count || !$("autonomy-enabled").checked;
+    $("autonomy-message").textContent = "Evaluation complete. Only compatible receive opportunities are shown.";
+  } catch (error) { host.textContent=error.message; $("autonomy-message").textContent=error.message; }
+});
+
+$("autonomy-schedule-button").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/autonomy/schedule", {method:"POST"});
+    $("autonomy-message").textContent = result.created_count + " mission(s) scheduled · " + result.duplicate_count + " duplicate(s) skipped.";
+    await loadObservations();
+  } catch (error) { $("autonomy-message").textContent=error.message; }
+});
+
+loadAutonomyProfile();
