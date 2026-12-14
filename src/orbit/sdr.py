@@ -172,15 +172,29 @@ class CaptureManager:
         self._save_metadata(capture_id, metadata_path)
         try:
             if job["backend"] == "simulated":
-                remaining = job["estimated_bytes"]
+                remaining_samples = job["estimated_bytes"] // 2
+                sample_index = 0
+                rng = np.random.default_rng()
+                offset_hz = job["simulator_profile"]["offset_hz"]
+                amplitude = 0.34
                 with iq_path.open("wb") as output:
-                    while remaining > 0:
+                    while remaining_samples > 0:
                         with self._lock:
                             if capture_id in self._stop:
                                 break
-                        chunk = min(1024 * 1024, remaining)
-                        output.write(os.urandom(chunk))
-                        remaining -= chunk
+                        count = min(65_536, remaining_samples)
+                        phase = 2 * np.pi * offset_hz * (sample_index + np.arange(count)) / job["sample_rate"]
+                        carrier = amplitude * np.exp(1j * phase)
+                        noise = rng.normal(0, 0.075, count) + 1j * rng.normal(0, 0.075, count)
+                        signal = carrier + noise
+                        i_values = np.clip(np.rint(127.5 + 127.5 * signal.real), 0, 255).astype(np.uint8)
+                        q_values = np.clip(np.rint(127.5 + 127.5 * signal.imag), 0, 255).astype(np.uint8)
+                        interleaved = np.empty(count * 2, dtype=np.uint8)
+                        interleaved[0::2] = i_values
+                        interleaved[1::2] = q_values
+                        output.write(interleaved.tobytes())
+                        sample_index += count
+                        remaining_samples -= count
                         time.sleep(min(0.05, job["duration_seconds"] / 20))
             else:
                 command = [
