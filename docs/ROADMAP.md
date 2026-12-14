@@ -30,11 +30,15 @@
 - [ ] Add richer event timeline and observation attachments.
 
 ## Phase 3 — Receive-only payloads
-- [ ] SDR device discovery and capability reporting.
-- [ ] Receive-only capture pipeline.
-- [ ] Frequency/profile configuration with regional regulatory notes.
-- [ ] Integrate SatDump or other appropriate decoders as optional external tools.
-- [ ] Add signal-quality and recording metadata.
+- [x] SDR device discovery and capability reporting (SoapySDR and RTL-SDR CLI probe).
+- [x] Bounded receive-only IQ capture pipeline for RTL-SDR compatible devices.
+- [x] Synthetic capture backend for software testing without hardware.
+- [x] Capture metadata, status history, and raw IQ downloads.
+- [x] Dashboard controls for backend, centre frequency, sample rate, duration, and gain.
+- [x] Enforce capture duration, sample-rate, frequency, and file-size limits.
+- [ ] SatDump decoder profile integration and payload-specific decoding workflows.
+- [ ] Signal-quality analysis and waterfall/spectrum visualisation.
+- [ ] Link capture records to observation sessions.
 - [ ] Document antenna/feed suitability per satellite and band.
 
 ## Phase 4 — Hardware simulation
