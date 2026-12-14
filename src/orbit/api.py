@@ -14,6 +14,7 @@ from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue
 from orbit.config import Settings
 from orbit.observations import (
     create_observation,
+    create_observations_from_passes,
     export_observations,
     initialise_database,
     list_observations,
@@ -162,6 +163,21 @@ def observations(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"count": len(records), "observations": records}
+
+
+@app.post("/api/observations/from-passes", status_code=201)
+def observations_schedule_passes(payload: dict) -> dict:
+    """Schedule only the pass predictions explicitly selected by the operator."""
+    selected_passes = payload.get("passes")
+    try:
+        result = create_observations_from_passes(settings.data_dir, selected_passes)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        **result,
+        "created_count": len(result["created"]),
+        "duplicate_count": len(result["duplicates"]),
+    }
 
 
 @app.post("/api/observations", status_code=201)
