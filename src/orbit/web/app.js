@@ -5,6 +5,7 @@ const toIso = (value) => value ? new Date(value).toISOString() : null;
 let viewer = null;
 let searchTimer = null;
 let selectedOrbitalEpoch = null;\nconst satdumpPolling = new Set();
+let satdumpProfiles = [];
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -242,6 +243,38 @@ async function analyseSdrCapture(id) {
 }
 
 
+
+async function loadSatdumpProfiles() {
+  const data = await api("/api/satdump/profiles");
+  satdumpProfiles = data.profiles;
+  const select = $("satdump-profile"); select.replaceChildren();
+  const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Choose a decoder profile"; select.appendChild(placeholder);
+  for (const profile of satdumpProfiles) {
+    const option = document.createElement("option"); option.value = profile.id; option.textContent = profile.name + " · " + profile.pipeline_id; select.appendChild(option);
+  }
+  renderSatdumpProfileDetails();
+}
+
+function renderSatdumpProfileDetails() {
+  const host = $("satdump-profile-details"); host.replaceChildren();
+  const profile = satdumpProfiles.find((item) => item.id === $("satdump-profile").value);
+  if (!profile) { host.textContent = "Choose a profile to see its signal and recording requirements."; return; }
+  for (const value of [
+    "Satellite family: " + profile.satellite_family,
+    "Signal: " + profile.signal_type,
+    "Band: " + profile.band,
+    "Frequency guidance: " + profile.frequency_guidance,
+    "Sample-rate guidance: " + profile.sample_rate_guidance,
+    "Input format: " + profile.input_format,
+    "Availability: " + profile.availability,
+    "Pipeline: " + profile.pipeline_id,
+    "Notes: " + profile.notes
+  ]) { const line = document.createElement("p"); line.textContent = value; host.appendChild(line); }
+  const link = document.createElement("a"); link.href = profile.docs_url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "SatDump pipeline documentation"; host.appendChild(link);
+}
+
+$("satdump-profile").addEventListener("change", renderSatdumpProfileDetails);
+
 async function loadSatdumpStatus() {
   const host = $("satdump-status");
   try {
@@ -281,10 +314,10 @@ $("satdump-refresh-button").addEventListener("click", loadSatdumpStatus);
 $("satdump-form").addEventListener("submit", async (event) => {
   event.preventDefault(); const button = $("satdump-start-button"); button.disabled = true;
   try {
-    const data = await api("/api/satdump/jobs", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({capture_id:$("satdump-capture").value,pipeline_id:$("satdump-pipeline").value.trim()})});
+    const data = await api("/api/satdump/jobs", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({capture_id:$("satdump-capture").value,profile_id:$("satdump-profile").value})});
     $("satdump-message").textContent = "SatDump job queued. Processing runs locally on the ORBIT host.";
     await loadSatdumpJobs(); pollSatdumpJob(data.job.id);
   } catch (error) { $("satdump-message").textContent = error.message; }
   finally { button.disabled = false; loadSatdumpStatus(); }
 });
-loadSatdumpStatus(); loadSatdumpJobs().catch((error) => { $("satdump-message").textContent = error.message; });
+loadSatdumpProfiles().catch((error) => { $("satdump-message").textContent = error.message; }); loadSatdumpStatus(); loadSatdumpJobs().catch((error) => { $("satdump-message").textContent = error.message; });
