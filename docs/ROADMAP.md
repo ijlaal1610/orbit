@@ -88,7 +88,7 @@
 - [x] Automatically select curated NOAA APT / Meteor LRPT decoder profiles for supported signal metadata.
 - [ ] Support multi-segment full-pass capture and recovery after server restarts.
 - [x] Automatically select decoder profiles and process supported real captures.
-- [ ] Add Doppler-aware frequency retuning during long passes.
+- [x] Apply an acquisition-time Doppler frequency correction from orbital range rate.\n- [ ] Add continuous Doppler-aware frequency retuning during long passes.
 - [x] Provide manual override and emergency-stop priority in the simulator.
 - [ ] Commission physical manual override and hardwired emergency stop.
 

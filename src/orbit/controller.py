@@ -126,6 +126,7 @@ class AutonomousMissionController:
                 )
                 receiver_status = self.receiver_automation.tick(
                     mission, receiver_signal, satellite_name, pass_end, now=current,
+                    record=record, station=(latitude, longitude, elevation_m),
                 )
             self._status = {
                 "state": "tracking" if result.get("active") else "waiting_for_visibility",

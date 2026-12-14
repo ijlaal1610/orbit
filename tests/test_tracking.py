@@ -75,3 +75,35 @@ def test_tracker_does_not_restart_mount_slew_for_unchanged_pointing(monkeypatch)
     tracker.update(28.6, 77.2, 200)
     tracker.update(28.6, 77.2, 200)
     assert len(calls) == 1
+
+
+
+def test_doppler_correction_lowers_frequency_for_receding_satellite(monkeypatch):
+    from orbit import tracking
+
+    ranges = iter([1000.0, 1010.0])
+    monkeypatch.setattr(tracking, "satellite_pointing", lambda *args, **kwargs: {
+        "range_km": next(ranges),
+    })
+    result = tracking.doppler_corrected_frequency_hz(
+        {"OBJECT_NAME": "Test"}, 145_800_000, 28.6, 77.2, 200,
+        datetime(2026, 12, 14, tzinfo=timezone.utc),
+    )
+    assert result["range_rate_km_s"] == 5.0
+    assert result["corrected_frequency_hz"] < result["nominal_frequency_hz"]
+    assert result["doppler_offset_hz"] < 0
+
+
+def test_doppler_correction_raises_frequency_for_approaching_satellite(monkeypatch):
+    from orbit import tracking
+
+    ranges = iter([1010.0, 1000.0])
+    monkeypatch.setattr(tracking, "satellite_pointing", lambda *args, **kwargs: {
+        "range_km": next(ranges),
+    })
+    result = tracking.doppler_corrected_frequency_hz(
+        {"OBJECT_NAME": "Test"}, 145_800_000, 28.6, 77.2, 200,
+        datetime(2026, 12, 14, tzinfo=timezone.utc),
+    )
+    assert result["range_rate_km_s"] == -5.0
+    assert result["corrected_frequency_hz"] > result["nominal_frequency_hz"]

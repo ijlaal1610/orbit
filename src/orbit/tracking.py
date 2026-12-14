@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import threading
 from typing import Any
 
@@ -80,3 +80,32 @@ class SatelliteTracker:
             self.record = None
             self.reason = reason
             return {"active": False, "reason": reason, "mount": self.mount.stop()}
+
+
+
+def doppler_corrected_frequency_hz(record: dict[str, Any], nominal_frequency_hz: float,
+                                   latitude: float, longitude: float, elevation_m: float,
+                                   moment: datetime | None = None) -> dict[str, float]:
+    """Estimate instantaneous first-order Doppler shift from range rate.
+
+    Positive range rate means the satellite is receding and the received
+    frequency is lower. This is an acquisition-time estimate, not continuous
+    retuning during an SDR capture.
+    """
+    if nominal_frequency_hz <= 0:
+        raise ValueError("nominal_frequency_hz must be positive")
+    current = moment or datetime.now(timezone.utc)
+    before = satellite_pointing(record, latitude, longitude, elevation_m,
+                                current - timedelta(seconds=1))
+    after = satellite_pointing(record, latitude, longitude, elevation_m,
+                               current + timedelta(seconds=1))
+    range_rate_km_s = (after["range_km"] - before["range_km"]) / 2.0
+    speed_of_light_km_s = 299792.458
+    offset_hz = -float(nominal_frequency_hz) * range_rate_km_s / speed_of_light_km_s
+    corrected = float(nominal_frequency_hz) + offset_hz
+    return {
+        "nominal_frequency_hz": float(nominal_frequency_hz),
+        "corrected_frequency_hz": corrected,
+        "doppler_offset_hz": offset_hz,
+        "range_rate_km_s": range_rate_km_s,
+    }

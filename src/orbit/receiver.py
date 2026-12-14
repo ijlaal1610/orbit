@@ -12,7 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from orbit.autonomy import load_receiver_profile
+from orbit.autonomy import load_receiver_profile, load_equipment_profile, _in_band
+from orbit.tracking import doppler_corrected_frequency_hz
 from orbit.observations import link_observation_asset
 from orbit.sdr import MAX_CAPTURE_BYTES, SDRException, discover_devices
 from orbit.satdump import SatDumpException
@@ -96,7 +97,8 @@ class ReceiverAutomation:
 
     def tick(self, mission: dict[str, Any], signal: dict[str, Any],
              satellite_name: str, pass_end: datetime,
-             now: datetime | None = None) -> dict[str, Any]:
+             now: datetime | None = None, record: dict[str, Any] | None = None,
+             station: tuple[float, float, float] | None = None) -> dict[str, Any]:
         current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
         with self._lock:
             profile = load_receiver_profile(self.data_dir)
@@ -146,7 +148,20 @@ class ReceiverAutomation:
                 return dict(self._status)
 
             try:
-                frequency = int(round(float(signal["frequency_hz"])))
+                nominal_frequency = float(signal["frequency_hz"])
+                doppler = {"nominal_frequency_hz": nominal_frequency,
+                           "corrected_frequency_hz": nominal_frequency,
+                           "doppler_offset_hz": 0.0, "range_rate_km_s": 0.0}
+                if record is not None and station is not None:
+                    doppler = doppler_corrected_frequency_hz(
+                        record, nominal_frequency, station[0], station[1], station[2], current
+                    )
+                frequency = int(round(doppler["corrected_frequency_hz"]))
+                equipment = load_equipment_profile(self.data_dir)
+                if not _in_band(frequency, equipment.get("antenna_bands_hz", [])):
+                    raise SDRException("Doppler-corrected frequency falls outside the configured antenna band")
+                if not _in_band(frequency, equipment.get("receiver_bands_hz", [])):
+                    raise SDRException("Doppler-corrected frequency falls outside the configured receiver band")
                 sample_rate = int(profile["sample_rate"])
                 remaining = max(0, int((pass_end - current).total_seconds()))
                 size_limited_duration = MAX_CAPTURE_BYTES // (sample_rate * 2)
@@ -174,7 +189,10 @@ class ReceiverAutomation:
                 self._status = {
                     "state": "capturing", "hardware_connected": True,
                     "observation_id": observation_id, "capture_id": capture["id"],
-                    "frequency_hz": frequency, "sample_rate": sample_rate,
+                    "frequency_hz": frequency, "nominal_frequency_hz": nominal_frequency,
+                    "doppler_offset_hz": round(doppler["doppler_offset_hz"], 2),
+                    "range_rate_km_s": round(doppler["range_rate_km_s"], 6),
+                    "sample_rate": sample_rate,
                     "duration_seconds": duration, "truncated": self._capture_truncated,
                     "decoder_profile": decoder_profile,
                     "message": "Real RTL-SDR capture started for the scheduled satellite pass.",

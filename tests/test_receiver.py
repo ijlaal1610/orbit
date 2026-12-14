@@ -104,6 +104,8 @@ def test_receiver_captures_and_starts_supported_decoder_once(tmp_path, monkeypat
     assert started["state"] == "capturing"
     assert capture.started[0]["backend"] == "rtl_sdr"
     assert capture.started[0]["frequency_hz"] == 137500000
+    assert started["nominal_frequency_hz"] == 137500000
+    assert started["doppler_offset_hz"] == 0.0
     assert capture.started[0]["duration_seconds"] <= 480
     decoding = manager.tick(mission, signal, "NOAA 19", pass_end, now)
     assert decoding["state"] == "decoding"
