@@ -112,6 +112,12 @@ class ReceiverAutomation:
                 self._save_status()
                 return dict(self._status)
 
+            equipment = load_equipment_profile(self.data_dir)
+            if not equipment.get("configured"):
+                self._status = {"state": "blocked", "hardware_connected": False,
+                                "message": "Antenna and receiver compatibility profile must be configured before automatic capture."}
+                self._save_status()
+                return dict(self._status)
             observation_id = int(mission["id"])
             if self._last_completed_observation_id == observation_id:
                 return dict(self._status)

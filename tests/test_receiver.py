@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from orbit.autonomy import save_receiver_profile
+from orbit.autonomy import save_receiver_profile, save_equipment_profile
 from orbit.receiver import ReceiverAutomation, resolve_decoder_profile
 from orbit.observations import create_observation, list_observation_assets
 
@@ -41,6 +41,11 @@ class FakeSatDumpManager:
 
 
 def _mission(tmp_path):
+    save_equipment_profile(tmp_path, {
+        "antenna_bands_hz": [{"min": 137000000, "max": 138000000}],
+        "receiver_bands_hz": [{"min": 137000000, "max": 138000000}],
+        "modulations": ["APT"], "polarizations": ["RHCP"], "enabled": True,
+    })
     now = datetime.now(timezone.utc)
     item = create_observation(tmp_path, {
         "satellite_name": "NOAA 19", "satellite_norad_id": "33591",
