@@ -1,4 +1,3 @@
-import json
 from datetime import datetime, timedelta, timezone
 
 from orbit.autonomy import save_receiver_profile
