@@ -229,6 +229,15 @@ class ReceiverAutomation:
                 "capture_state": segment_state.get("state"),
                 "message": segment_state.get("message", "Autonomous segmented receiver is active."),
             }
+            segment_index = segment_state.get("segment_index")
+            segments = segment_state.get("segments", [])
+            if isinstance(segment_index, int) and 0 <= segment_index < len(segments):
+                active_segment = segments[segment_index]
+                for field in ("nominal_frequency_hz", "corrected_frequency_hz",
+                              "doppler_offset_hz", "range_rate_km_s", "duration_seconds"):
+                    if field in active_segment:
+                        self._status[field] = active_segment[field]
+                self._status["sample_rate"] = int(profile["sample_rate"])
             if decode_state.get("state") in {"failed", "interrupted"}:
                 self._status["decoder_message"] = decode_state.get("message")
             self._save_status()
