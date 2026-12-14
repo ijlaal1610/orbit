@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 
 from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue, catalogue_is_stale, catalogue_is_fresh
-from orbit.autonomy import (AutonomyError, evaluate_opportunities, load_equipment_profile, load_signal_catalogue, save_equipment_profile, save_signal_catalogue, schedule_opportunities, run_autonomy_cycle, load_autonomy_status)
+from orbit.autonomy import (AutonomyError, evaluate_opportunities, load_equipment_profile, load_signal_catalogue, save_equipment_profile, save_signal_catalogue, schedule_opportunities, run_autonomy_cycle, load_autonomy_status, load_operator_signal_catalogue, refresh_satnogs_signals, satnogs_catalogue_is_stale)
 from orbit.config import Settings
 from orbit.observations import (
     create_observation,
@@ -77,6 +77,11 @@ def _autonomy_worker() -> None:
                 try:
                     refresh_catalogue(settings.data_dir, settings.catalogue_group)
                 except CatalogueError:
+                    pass
+            if satnogs_catalogue_is_stale(settings.data_dir):
+                try:
+                    refresh_satnogs_signals(settings.data_dir)
+                except AutonomyError:
                     pass
             catalogue = load_catalogue(settings.data_dir)
             if not catalogue_is_fresh(settings.data_dir):
@@ -541,7 +546,7 @@ def autonomy_profile_update(payload: dict) -> dict:
 @app.get("/api/autonomy/signals")
 def autonomy_signals() -> dict:
     """Return operator-curated satellite receive-signal metadata."""
-    return load_signal_catalogue(settings.data_dir)
+    return load_operator_signal_catalogue(settings.data_dir)
 
 
 @app.put("/api/autonomy/signals")
@@ -550,6 +555,14 @@ def autonomy_signals_update(payload: dict) -> dict:
         return save_signal_catalogue(settings.data_dir, payload)
     except AutonomyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/autonomy/signals/refresh")
+def autonomy_signals_refresh() -> dict:
+    try:
+        return refresh_satnogs_signals(settings.data_dir)
+    except AutonomyError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/autonomy/evaluate")
