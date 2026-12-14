@@ -84,31 +84,31 @@ class SatDumpManager:
 
         job_id = uuid.uuid4().hex[:12]
         output_dir = self.job_dir / f"job-{job_id}"
-        output_dir.mkdir(parents=True, exist_ok=False)
-        command = [
-            executable, "pipeline", pipeline, "baseband", str(input_path), str(output_dir),
-            "--samplerate", str(int(capture["sample_rate"])),
-            "--baseband_format", "cu8",
-        ]
-        job = {
-            "id": job_id,
-            "capture_id": capture_id,
-            "pipeline_id": pipeline,
-            "status": "queued",
-            "created_at": _utc_now(),
-            "started_at": None,
-            "completed_at": None,
-            "output_directory": str(output_dir),
-            "command": command,
-            "return_code": None,
-            "error": None,
-            "stdout": "",
-            "stderr": "",
-            "note": "Processing an actual RTL-SDR recording. SatDump pipeline compatibility depends on the selected satellite and signal.",
-        }
         with self._lock:
             if any(item["status"] in {"queued", "processing"} for item in self._jobs.values()):
                 raise SatDumpException("Only one SatDump processing job can run at a time")
+            output_dir.mkdir(parents=True, exist_ok=False)
+            command = [
+                executable, "pipeline", pipeline, "baseband", str(input_path), str(output_dir),
+                "--samplerate", str(int(capture["sample_rate"])),
+                "--baseband_format", "cu8",
+            ]
+            job = {
+                "id": job_id,
+                "capture_id": capture_id,
+                "pipeline_id": pipeline,
+                "status": "queued",
+                "created_at": _utc_now(),
+                "started_at": None,
+                "completed_at": None,
+                "output_directory": str(output_dir),
+                "command": command,
+                "return_code": None,
+                "error": None,
+                "stdout": "",
+                "stderr": "",
+                "note": "Processing an actual RTL-SDR recording. SatDump pipeline compatibility depends on the selected satellite and signal.",
+            }
             self._jobs[job_id] = job
         thread = threading.Thread(target=self._run, args=(job_id,), daemon=True)
         thread.start()
