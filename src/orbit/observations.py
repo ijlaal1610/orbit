@@ -176,3 +176,80 @@ def export_observations(data_dir: Path, file_format: str) -> tuple[str, str]:
         writer.writerows(records)
         return output.getvalue(), "text/csv; charset=utf-8"
     raise ValueError("format must be csv or json")
+
+
+def link_observation_asset(
+    data_dir: Path,
+    observation_id: int,
+    asset_type: str,
+    asset_id: str,
+    relative_path: str | None = None,
+) -> dict[str, Any] | None:
+    """Attach a validated capture, SatDump job, or individual product to a session."""
+    import re
+
+    if asset_type not in {"capture", "satdump_job", "product"}:
+        raise ValueError("asset_type must be capture, satdump_job, or product")
+    identifier = str(asset_id).strip()
+    if not re.fullmatch(r"[a-f0-9]{12}", identifier):
+        raise ValueError("asset_id must be a 12-character hexadecimal identifier")
+    if asset_type == "product":
+        path = str(relative_path or "").strip()
+        if not path or len(path) > 500 or path.startswith(("/", "\\")) or "\\" in path or any(part in {"", ".", ".."} for part in path.split("/")):
+            raise ValueError("product relative_path must be a safe path within the SatDump job output")
+        relative_path = path
+    elif relative_path is not None:
+        raise ValueError("relative_path is only valid for product assets")
+    initialise_database(data_dir)
+    with _database(data_dir) as connection:
+        observation = connection.execute("SELECT id FROM observations WHERE id = ?", (observation_id,)).fetchone()
+        if observation is None:
+            return None
+        connection.execute(
+            """INSERT OR IGNORE INTO observation_assets
+               (observation_id, asset_type, asset_id, relative_path, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            (observation_id, asset_type, identifier, relative_path, _utc_now()),
+        )
+        row = connection.execute(
+            """SELECT * FROM observation_assets
+               WHERE observation_id = ? AND asset_type = ? AND asset_id = ?
+                 AND relative_path IS ?""",
+            (observation_id, asset_type, identifier, relative_path),
+        ).fetchone()
+        return _row_to_dict(row)
+
+
+def list_observation_assets(data_dir: Path, observation_id: int) -> list[dict[str, Any]] | None:
+    initialise_database(data_dir)
+    with _database(data_dir) as connection:
+        exists = connection.execute("SELECT id FROM observations WHERE id = ?", (observation_id,)).fetchone()
+        if exists is None:
+            return None
+        rows = connection.execute(
+            "SELECT * FROM observation_assets WHERE observation_id = ? ORDER BY created_at, id",
+            (observation_id,),
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
+
+def list_all_observation_assets(data_dir: Path) -> list[dict[str, Any]]:
+    initialise_database(data_dir)
+    with _database(data_dir) as connection:
+        rows = connection.execute(
+            """SELECT a.*, o.satellite_name
+               FROM observation_assets a
+               JOIN observations o ON o.id = a.observation_id
+               ORDER BY a.created_at DESC, a.id DESC"""
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
+
+def unlink_observation_asset(data_dir: Path, observation_id: int, asset_link_id: int) -> bool:
+    initialise_database(data_dir)
+    with _database(data_dir) as connection:
+        cursor = connection.execute(
+            "DELETE FROM observation_assets WHERE id = ? AND observation_id = ?",
+            (asset_link_id, observation_id),
+        )
+        return cursor.rowcount > 0
