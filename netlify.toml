@@ -1,0 +1,6 @@
+[build]
+  publish = "src/orbit/web"
+
+# ORBIT's FastAPI service, SQLite data, SDR hardware and SatDump runtime
+# remain on the local station host. This Netlify deployment publishes only
+# the real browser dashboard; it does not pretend to host the hardware API.
