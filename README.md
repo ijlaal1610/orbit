@@ -4,7 +4,7 @@
 
 ORBIT is a staged engineering project that starts as a software-only satellite tracking workstation and can grow into a physical ground station. It is designed to reuse existing computers and antennas where practical, keep hardware optional, and make every capability explicit about its data source and limitations.
 
-> **Current status: Phase 2.** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a local API, searchable catalogue, current satellite subpoint calculations, an interactive 3D Earth dashboard, and a local observatory log backed by SQLite. It does not yet control motors or receive satellite signals.
+> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, and a simulator. Payload-specific decoding and motor control are not implemented.
 
 ## Project goals
 
@@ -16,7 +16,8 @@ ORBIT is a staged engineering project that starts as a software-only satellite t
 - Record observation status, notes, actual times, and orbital-data provenance.
 - Export the observatory log as CSV or JSON.
 - Keep orbital calculations, UI, storage, and hardware drivers modular.
-- Add receive-only SDR workflows and image decoding in later phases.
+- Capture raw receive-only SDR samples and retain recording metadata.
+- Add payload-specific decoding workflows as optional integrations.
 - Add a simulated hardware interface before connecting real motors.
 - Make safety interlocks mandatory before autonomous movement.
 
@@ -36,6 +37,7 @@ ORBIT is a staged engineering project that starts as a software-only satellite t
 | 1 | Local catalogue, pass prediction, API, dashboard | Complete foundation |
 | 1.1 | Search, current positions, interactive 3D globe | Implemented; validation ongoing |
 | 2 | SQLite observation planner, session history, notes, CSV/JSON export | Implemented; pass-to-session automation planned |
+| 3 | SDR discovery, bounded RTL-SDR IQ capture, synthetic simulator, capture history | Receive-only foundation implemented; decoding planned |
 | 3 | SDR integration and receive-only signal workflows | Planned |
 | 4 | Hardware abstraction and simulated azimuth/elevation mount | Planned |
 | 5 | Physical mount, encoders, limit switches, emergency stop | Planned |
@@ -73,11 +75,19 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 - `POST /api/observations` — schedule an observation session.
 - `PATCH /api/observations/{id}` — update status, notes, or actual observation times.
 - `GET /api/observations/export?format=csv` — export sessions as CSV (also supports `json`).
+- `GET /api/sdr/devices` — discover SDR devices and installed tools.
+- `GET /api/sdr/captures` — list saved capture metadata.
+- `POST /api/sdr/captures` — start a bounded receive-only IQ capture (simulator or RTL-SDR).
+- `GET /api/sdr/captures/{id}` — inspect capture status.
+- `POST /api/sdr/captures/{id}/stop` — stop an active capture.
+- `GET /api/sdr/captures/{id}/download` — download raw IQ bytes.
 - `GET /api/docs` — interactive OpenAPI documentation.
 
 Observation times must include a timezone; the dashboard converts browser-local times to UTC before saving. Session data is stored in `ORBIT_DATA_DIR/observations.sqlite3` (default: `./data/observations.sqlite3`). It is not uploaded to a cloud service.
 
 Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, position and pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible. Current positions are calculated snapshots, not continuous live telemetry.
+
+See [docs/SDR_SETUP.md](docs/SDR_SETUP.md) for receiver installation, capture format, and current decoder limitations.
 
 ## Configuration
 
