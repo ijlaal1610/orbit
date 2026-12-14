@@ -134,3 +134,66 @@ $("observation-form").addEventListener("submit",async (event) => {
 });
 $("status-filter").addEventListener("change",() => loadObservations().catch((error) => { $("obs-message").textContent=error.message; }));
 initGlobe(); loadStatus();
+
+
+async function scanSdrDevices() {
+  const button = $("sdr-scan-button"); button.disabled = true;
+  try {
+    const data = await api("/api/sdr/devices");
+    $("sdr-device-count").textContent = `${data.count} device(s) detected`;
+    const tools = $("sdr-tools"); tools.replaceChildren();
+    const summary = document.createElement("p");
+    summary.textContent = `RTL-SDR CLI: ${data.tools.rtl_sdr ? "available" : "not installed"} · rtl_test: ${data.tools.rtl_test ? "available" : "not installed"} · SatDump: ${data.tools.satdump ? "available" : "not installed"}`;
+    tools.appendChild(summary);
+    for (const device of data.devices) { const line = document.createElement("p"); line.textContent = `${device.label} · ${device.driver} · ${device.backend}`; tools.appendChild(line); }
+    for (const warning of data.warnings) { const line = document.createElement("small"); line.textContent = warning; tools.appendChild(line); }
+    if (!data.devices.length) { const line = document.createElement("p"); line.textContent = "No supported SDR device detected. You can still use the simulator."; tools.appendChild(line); }
+  } catch (error) { $("sdr-message").textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+async function loadSdrCaptures() {
+  const data = await api("/api/sdr/captures");
+  const host = $("sdr-captures"); host.replaceChildren();
+  if (!data.captures.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "No captures recorded."; host.appendChild(p); return; }
+  for (const capture of data.captures) {
+    const card = document.createElement("article"); card.className = "observation-card";
+    const title = document.createElement("div"); title.className = "observation-title";
+    const name = document.createElement("strong"); name.textContent = `${capture.backend === "simulated" ? "SIMULATED" : "RTL-SDR"} · ${(capture.frequency_hz / 1e6).toFixed(3)} MHz`;
+    const state = document.createElement("span"); state.className = `state state-${capture.status === "completed" ? "completed" : "planned"}`; state.textContent = capture.status;
+    title.append(name,state); card.appendChild(title);
+    const details = document.createElement("p"); details.className = "muted"; details.textContent = `${capture.sample_rate.toLocaleString()} samples/s · ${capture.duration_seconds}s requested · ${(capture.actual_bytes / 1048576).toFixed(2)} MiB written`; card.appendChild(details);
+    const description = document.createElement("p"); description.className = "observation-notes"; description.textContent = capture.description || ""; card.appendChild(description);
+    if (capture.error) { const error = document.createElement("small"); error.className = "error"; error.textContent = capture.error; card.appendChild(error); }
+    if (["completed","stopped"].includes(capture.status)) { const link = document.createElement("a"); link.className = "button-link"; link.href = `/api/sdr/captures/${encodeURIComponent(capture.id)}/download`; link.textContent = "Download raw I/Q"; card.appendChild(link); }
+    host.appendChild(card);
+  }
+}
+
+async function pollSdrCapture(id) {
+  try {
+    const data = await api(`/api/sdr/captures/${encodeURIComponent(id)}`);
+    $("sdr-message").textContent = `Capture ${data.capture.status} · ${(data.capture.actual_bytes / 1048576).toFixed(2)} MiB recorded.`;
+    await loadSdrCaptures();
+    if (["queued","capturing"].includes(data.capture.status)) window.setTimeout(() => pollSdrCapture(id), 600);
+  } catch (error) { $("sdr-message").textContent = error.message; }
+}
+
+$("sdr-scan-button").addEventListener("click", scanSdrDevices);
+$("sdr-form").addEventListener("submit", async (event) => {
+  event.preventDefault(); const button = $("sdr-start-button"); button.disabled = true;
+  const payload = {
+    backend: $("sdr-backend").value,
+    frequency_hz: Number($("sdr-frequency").value),
+    sample_rate: Number($("sdr-rate").value),
+    duration_seconds: Number($("sdr-duration").value),
+    gain_db: $("sdr-gain").value === "" ? null : Number($("sdr-gain").value)
+  };
+  try {
+    const data = await api("/api/sdr/captures", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    $("sdr-message").textContent = "Capture started. Waiting for the receiver…";
+    await loadSdrCaptures(); pollSdrCapture(data.capture.id);
+  } catch (error) { $("sdr-message").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+scanSdrDevices(); loadSdrCaptures().catch((error) => { $("sdr-message").textContent = error.message; });
