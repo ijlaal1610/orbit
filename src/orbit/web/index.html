@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1c">
+  <title>ORBIT — Ground Station</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">◉</span><div><strong>ORBIT</strong><small>GROUND STATION</small></div></div>
+    <div class="status"><span class="pulse"></span><span id="service-status">CONNECTING</span></div>
+  </header>
+  <main>
+    <section class="hero">
+      <div><p class="eyebrow">MISSION CONTROL / PHASE 01</p><h1>Satellite intelligence.<br><em>From your own station.</em></h1>
+      <p class="intro">A local-first control centre for orbital tracking, pass planning and future ground-station automation.</p></div>
+      <div class="hero-orbit" aria-hidden="true"><div class="planet"></div><i></i><b></b></div>
+    </section>
+    <section class="metrics">
+      <article><span>STATION</span><strong id="station-name">Not configured</strong><small id="station-coords">Coordinates required</small></article>
+      <article><span>CATALOGUE</span><strong id="sat-count">0</strong><small id="catalogue-updated">No catalogue loaded</small></article>
+      <article><span>CONTROL MODE</span><strong>SOFTWARE ONLY</strong><small>Hardware disconnected</small></article>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><p class="eyebrow">ORBITAL DATABASE</p><h2>Satellite catalogue</h2></div><button id="refresh-button">Refresh catalogue ↗</button></div>
+      <p class="muted">Catalogue data is retrieved from CelesTrak when you request a refresh. Internet is required for refresh; cached data remains available offline.</p>
+      <div id="message" class="message" role="status">Checking local service…</div>
+      <div class="table-wrap"><table><thead><tr><th>OBJECT</th><th>NORAD ID</th><th>ORBITAL DATA</th></tr></thead><tbody id="satellite-rows"><tr><td colspan="3">No catalogue loaded yet.</td></tr></tbody></table></div>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><p class="eyebrow">OBSERVATION PLANNER</p><h2>Upcoming passes</h2></div><button class="secondary" id="passes-button">Calculate passes</button></div>
+      <p class="muted">Pass prediction requires a configured station location and a downloaded catalogue.</p>
+      <div class="table-wrap"><table><thead><tr><th>SATELLITE</th><th>RISE (UTC)</th><th>PEAK (UTC)</th><th>SET (UTC)</th></tr></thead><tbody id="pass-rows"><tr><td colspan="4">Configure station coordinates to begin.</td></tr></tbody></table></div>
+    </section>
+    <footer><span>ORBIT v0.1.0 · Receive-first by design</span><a href="/api/docs">API documentation ↗</a></footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
