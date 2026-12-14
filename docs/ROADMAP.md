@@ -26,7 +26,7 @@
 - [x] Preserve orbital data source and epoch provenance per session.
 - [x] Observation history and status filtering in the dashboard.
 - [x] Export observation history as CSV and JSON.
-- [ ] Add automatic pass-to-session scheduling from predicted pass results.
+- [x] Add reviewed batch scheduling from predicted passes with duplicate prevention.
 - [ ] Add richer event timeline and observation attachments.
 
 ## Phase 3 — Receive-only payloads
