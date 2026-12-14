@@ -155,6 +155,13 @@ async function scanSdrDevices() {
 async function loadSdrCaptures() {
   const data = await api("/api/sdr/captures");
   const host = $("sdr-captures"); host.replaceChildren();
+  const eligible = data.captures.filter((capture) => capture.backend === "rtl_sdr" && ["completed","stopped"].includes(capture.status));
+  const captureSelect = $("satdump-capture");
+  if (captureSelect) {
+    captureSelect.replaceChildren();
+    const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = eligible.length ? "Choose a real RTL-SDR recording" : "No eligible real recordings"; captureSelect.appendChild(placeholder);
+    for (const capture of eligible) { const option = document.createElement("option"); option.value = capture.id; option.textContent = capture.id + " · " + (capture.frequency_hz / 1e6).toFixed(3) + " MHz"; captureSelect.appendChild(option); }
+  }
   if (!data.captures.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "No captures recorded."; host.appendChild(p); return; }
   for (const capture of data.captures) {
     const card = document.createElement("article"); card.className = "observation-card";
@@ -233,3 +240,51 @@ async function analyseSdrCapture(id) {
     $("sdr-spectrum").scrollIntoView({behavior:"smooth",block:"center"});
   } catch(error) { $("sdr-message").textContent = error.message; }
 }
+
+
+async function loadSatdumpStatus() {
+  const host = $("satdump-status");
+  try {
+    const data = await api("/api/satdump"); host.replaceChildren();
+    const line = document.createElement("p");
+    line.textContent = data.available ? "SatDump available · " + (data.version || "version unknown") : "SatDump not installed or not on PATH.";
+    host.appendChild(line);
+    const note = document.createElement("small"); note.textContent = data.note || data.message || "Offline processing only."; host.appendChild(note);
+    if (data.message) { const detail = document.createElement("small"); detail.textContent = data.message; host.appendChild(detail); }
+    $("satdump-start-button").disabled = !data.available;
+  } catch (error) { host.textContent = error.message; $("satdump-start-button").disabled = true; }
+}
+
+async function loadSatdumpJobs() {
+  const data = await api("/api/satdump/jobs"); const host = $("satdump-jobs"); host.replaceChildren();
+  if (!data.jobs.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "No decoder jobs yet."; host.appendChild(p); return; }
+  for (const job of data.jobs) {
+    const card = document.createElement("article"); card.className = "observation-card";
+    const heading = document.createElement("div"); heading.className = "observation-title";
+    const name = document.createElement("strong"); name.textContent = job.pipeline_id + " · capture " + job.capture_id;
+    const state = document.createElement("span"); state.className = "state state-" + (job.status === "completed" ? "completed" : "planned"); state.textContent = job.status;
+    heading.append(name,state); card.appendChild(heading);
+    const note = document.createElement("p"); note.className = "muted"; note.textContent = job.error || job.note || ""; card.appendChild(note);
+    if (job.stderr) { const stderr = document.createElement("small"); stderr.className = "error"; stderr.textContent = job.stderr.slice(-1200); card.appendChild(stderr); }
+    if (job.stdout) { const stdout = document.createElement("small"); stdout.textContent = job.stdout.slice(-1200); card.appendChild(stdout); }
+    host.appendChild(card);
+    if (["queued","processing"].includes(job.status)) window.setTimeout(() => pollSatdumpJob(job.id), 1000);
+  }
+}
+
+async function pollSatdumpJob(id) {
+  try { const data = await api("/api/satdump/jobs/" + encodeURIComponent(id)); await loadSatdumpJobs(); if (["queued","processing"].includes(data.job.status)) window.setTimeout(() => pollSatdumpJob(id), 1200); }
+  catch (error) { $("satdump-message").textContent = error.message; }
+}
+
+$("satdump-refresh-button").addEventListener("click", loadSatdumpStatus);
+$("satdump-form").addEventListener("submit", async (event) => {
+  event.preventDefault(); const button = $("satdump-start-button"); button.disabled = true;
+  try {
+    const data = await api("/api/satdump/jobs", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({capture_id:$("satdump-capture").value,pipeline_id:$("satdump-pipeline").value.trim()})});
+    $("satdump-message").textContent = "SatDump job queued. Processing runs locally on the ORBIT host.";
+    await loadSatdumpJobs(); pollSatdumpJob(data.job.id);
+  } catch (error) { $("satdump-message").textContent = error.message; }
+  finally { button.disabled = false; loadSatdumpStatus(); }
+});
+loadSatdumpStatus(); loadSatdumpJobs().catch((error) => { $("satdump-message").textContent = error.message; });
