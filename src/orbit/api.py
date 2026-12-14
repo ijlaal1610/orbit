@@ -61,12 +61,16 @@ _autonomy_thread: threading.Thread | None = None
 
 def _autonomy_worker() -> None:
     try:
-        interval = max(60, min(3600, int(os.getenv("ORBIT_AUTONOMY_INTERVAL_SECONDS", "300"))))
+        interval = max(60, min(3600, int(os.getenv("ORBIT_AUTONOMY_INTERVAL_SECONDS", "900"))))
     except ValueError:
-        interval = 300
+        interval = 900
     while not _autonomy_shutdown.is_set():
         try:
-            if catalogue_is_stale(settings.data_dir):
+            try:
+                refresh_hours = max(1, min(168, int(os.getenv("ORBIT_CATALOGUE_REFRESH_HOURS", "6"))))
+            except ValueError:
+                refresh_hours = 6
+            if catalogue_is_stale(settings.data_dir, refresh_after_seconds=refresh_hours * 3600):
                 try:
                     refresh_catalogue(settings.data_dir, settings.catalogue_group)
                 except CatalogueError:

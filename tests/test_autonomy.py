@@ -60,8 +60,8 @@ def test_evaluation_only_keeps_fully_compatible_signals(monkeypatch):
     }])
     monkeypatch.setattr(autonomy, "satellite_pointing", lambda *args, **kwargs: {"elevation_deg": 48.2})
     signals = {"satellites": {"12345": [
-        {"frequency_hz": 137500000, "modulation": "APT", "polarization": "RHCP"},
-        {"frequency_hz": 145800000, "modulation": "FM", "polarization": "RHCP"},
+        {"frequency_hz": 137500000, "modulation": "APT", "polarization": "RHCP", "source": "test fixture"},
+        {"frequency_hz": 145800000, "modulation": "FM", "polarization": "RHCP", "source": "test fixture"},
     ]}}
     result = evaluate_opportunities([record], 28.6, 77.2, 200, profile_dict(), signals)
     assert result["eligible_count"] == 1

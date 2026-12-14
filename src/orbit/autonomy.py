@@ -75,7 +75,7 @@ def save_equipment_profile(data_dir: Path, payload: dict[str, Any]) -> dict[str,
     if not isinstance(enabled, bool):
         raise AutonomyError("enabled must be a boolean")
     result = {
-        "configured": bool(bands["antenna_bands_hz"] and bands["receiver_bands_hz"]),
+        "configured": bool(bands["antenna_bands_hz"] and bands["receiver_bands_hz"] and payload.get("modulations") and payload.get("polarizations")),
         "enabled": enabled,
         "profile_name": str(payload.get("profile_name", "Receive station"))[:100],
         **bands,
@@ -124,7 +124,7 @@ def save_signal_catalogue(data_dir: Path, payload: dict[str, Any]) -> dict[str, 
                 "frequency_hz": float(frequency), "modulation": modulation,
                 "polarization": polarization or "UNSPECIFIED",
                 "protocol": str(signal.get("protocol", ""))[:80],
-                "source": str(signal.get("source", ""))[:200],
+                "source": source[:200],
                 "verified_at": str(signal.get("verified_at", ""))[:80],
             })
         clean[str(norad)] = clean_signals
@@ -171,9 +171,9 @@ def evaluate_opportunities(records: list[dict], latitude: float, longitude: floa
                 reasons.append("outside antenna band"); continue
             if not _in_band(frequency, profile.get("receiver_bands_hz", [])):
                 reasons.append("outside receiver band"); continue
-            if profile.get("modulations") and signal["modulation"] not in profile["modulations"]:
+            if signal["modulation"] not in profile.get("modulations", []):
                 reasons.append("unsupported modulation"); continue
-            if profile.get("polarizations") and signal.get("polarization", "UNSPECIFIED") not in profile["polarizations"]:
+            if signal.get("polarization", "UNSPECIFIED") not in profile.get("polarizations", []):
                 reasons.append("unsupported polarization"); continue
             compatible.append(signal)
         if not compatible:
@@ -188,9 +188,9 @@ def evaluate_opportunities(records: list[dict], latitude: float, longitude: floa
         candidates.append({**item, "satellite_name": record.get("OBJECT_NAME", item.get("name", "Unknown")),
             "compatible_signals": compatible, "duration_seconds": round(duration),
             "maximum_elevation_deg": peak_pointing["elevation_deg"],
-            "score": round(score * 10 + min(duration / 60, 30), 2),
+            "score": score,
             "compatibility": "verified against configured bands and curated signal metadata"})
-    candidates.sort(key=lambda c: (c["rise"], -c["score"]))
+    candidates.sort(key=lambda c: (-c["score"], c["rise"]))
     return {"generated_at": (now or datetime.now(timezone.utc)).isoformat(),
             "eligible_count": len(candidates), "rejected_count": rejected,
             "candidates": candidates,
