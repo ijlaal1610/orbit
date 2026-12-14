@@ -206,7 +206,9 @@ class CaptureManager:
                         process.kill()
                         stdout, stderr = process.communicate()
                     raise SDRException("RTL-SDR capture timed out and was stopped")
-                if process.returncode != 0:
+                with self._lock:
+                    was_stopped = capture_id in self._stop
+                if process.returncode != 0 and not was_stopped:
                     raise SDRException((stderr or stdout or "rtl_sdr capture failed")[-1000:])
             with self._lock:
                 job = self._jobs[capture_id]
