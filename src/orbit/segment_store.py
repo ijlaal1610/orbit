@@ -236,6 +236,28 @@ class SegmentLedger:
                 return dict(job)
             return None
 
+    def attach_decode_job(self, observation_id: int, job_id: str, satdump_job_id: str) -> dict[str, Any]:
+        """Persist the SatDump job identifier while a queue item is processing."""
+        if not isinstance(satdump_job_id, str) or len(satdump_job_id) != 12 or any(
+            char not in "0123456789abcdef" for char in satdump_job_id
+        ):
+            raise SegmentLedgerError("satdump_job_id must be a 12-character hexadecimal ID")
+        with self._lock:
+            manifest = self._read(observation_id)
+            job = next((item for item in manifest["decoder_queue"] if item["id"] == job_id), None)
+            if job is None:
+                raise KeyError(job_id)
+            if job["status"] != "processing":
+                raise SegmentLedgerError("only a processing decode job can be attached")
+            if job.get("satdump_job_id") not in {None, satdump_job_id}:
+                raise SegmentLedgerError("decode job already references a different SatDump job")
+            job["satdump_job_id"] = satdump_job_id
+            segment = manifest["segments"][job["segment_index"]]
+            segment["satdump_job_id"] = satdump_job_id
+            manifest["updated_at"] = _utc_now()
+            self._write(manifest)
+            return dict(job)
+
     def finish_decode(self, observation_id: int, job_id: str, status: str,
                       error: str | None = None, satdump_job_id: str | None = None) -> dict[str, Any]:
         if status not in {"completed", "failed", "interrupted"}:

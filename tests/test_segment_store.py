@@ -100,3 +100,73 @@ def test_invalid_transitions_and_unfinished_segments_cannot_be_decoded(tmp_path)
         ledger.enqueue_decode(42, 0, "abcdef123456", "noaa_apt")
     with pytest.raises(SegmentLedgerError, match="positive integer"):
         ledger.get(0)
+
+
+
+def test_decode_worker_runs_queue_and_persists_satdump_link(tmp_path):
+    from orbit.decoder_worker import SatDumpQueueWorker
+
+    ledger, _ = _ledger(tmp_path)
+    ledger.update_segment(42, 0, {"status": "capturing"})
+    ledger.update_segment(42, 0, {"status": "captured", "capture_id": "abcdef123456"})
+    queued = ledger.enqueue_decode(42, 0, "abcdef123456", "noaa_apt", "noaa_apt")
+
+    class Capture:
+        def get(self, capture_id):
+            return {"id": capture_id, "backend": "rtl_sdr", "sample_rate": 250000}
+
+        def file_path(self, capture_id):
+            from pathlib import Path
+            return Path("/tmp/fake.cu8")
+
+    class SatDump:
+        def __init__(self):
+            self.job_dir = tmp_path / "satdump"
+            self.job_dir.mkdir()
+            self.status = "processing"
+            self.started = []
+
+        def start(self, capture_manager, capture_id, pipeline_id, profile_id=None, parameters=None):
+            self.started.append((capture_id, pipeline_id, profile_id))
+            return {"id": "fedcba654321", "status": "queued"}
+
+        def get(self, job_id):
+            return {"id": job_id, "status": self.status}
+
+    satdump = SatDump()
+    worker = SatDumpQueueWorker(tmp_path, Capture(), satdump, ledger)
+    started = worker.tick()
+    assert started["state"] == "processing"
+    assert satdump.started == [("abcdef123456", "noaa_apt", "noaa_apt")]
+    manifest = ledger.get(42)
+    assert manifest["decoder_queue"][0]["satdump_job_id"] == "fedcba654321"
+    assert manifest["segments"][0]["satdump_job_id"] == "fedcba654321"
+
+    satdump.status = "completed"
+    finished = worker.tick()
+    assert finished["state"] == "completed"
+    manifest = ledger.get(42)
+    assert manifest["decoder_queue"][0]["status"] == "completed"
+    assert manifest["segments"][0]["decoder_status"] == "completed"
+    assert worker.tick()["state"] == "idle"
+
+
+def test_decode_worker_does_not_retry_failed_satdump_start(tmp_path):
+    from orbit.decoder_worker import SatDumpQueueWorker
+    from orbit.satdump import SatDumpException
+
+    ledger, _ = _ledger(tmp_path)
+    ledger.update_segment(42, 0, {"status": "capturing"})
+    ledger.update_segment(42, 0, {"status": "captured", "capture_id": "abcdef123456"})
+    queued = ledger.enqueue_decode(42, 0, "abcdef123456", "noaa_apt")
+
+    class SatDump:
+        def start(self, *args, **kwargs):
+            raise SatDumpException("SatDump executable missing")
+
+    worker = SatDumpQueueWorker(tmp_path, object(), SatDump(), ledger)
+    result = worker.tick()
+    assert result["state"] == "failed"
+    manifest = ledger.get(42)
+    assert manifest["decoder_queue"][0]["id"] == queued["id"]
+    assert manifest["decoder_queue"][0]["status"] == "failed"
