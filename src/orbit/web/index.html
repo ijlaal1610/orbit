@@ -56,9 +56,9 @@
       <div class="form-actions"><button id="autonomy-save-button" type="button">Save equipment profile</button><button id="autonomy-evaluate-button" type="button" class="secondary">Evaluate next 48 hours</button><button id="autonomy-schedule-button" type="button" disabled>Schedule compatible missions</button></div>
       <p id="autonomy-message" class="message" role="status">Loading station profile…</p>
       <details><summary>Satellite signal catalogue (advanced)</summary>
-        <p class="muted">Supply verified, receive-only signal details keyed by NORAD ID. Example: {"12345":[{"frequency_hz":137500000,"modulation":"APT","polarization":"RHCP","source":"verified reference"}]}. Do not enter guessed frequencies.</p>
+        <p class="muted">SatNOGS DB community downlink records are refreshed automatically. You can add operator overrides here. Example: {"12345":[{"frequency_hz":137500000,"modulation":"APT","polarization":"RHCP","source":"verified reference"}]}. Do not enter guessed frequencies.</p>
         <label>Signal metadata JSON<textarea id="autonomy-signals-json" rows="7" spellcheck="false">{"satellites":{}}</textarea></label>
-        <button id="autonomy-signals-save-button" type="button" class="secondary">Save signal catalogue</button>
+        <button id="autonomy-signals-save-button" type="button" class="secondary">Save operator signal entries</button><button id="autonomy-satnogs-refresh-button" type="button" class="secondary">Refresh SatNOGS signal data</button>
       </details>
       <div id="autonomy-candidates" class="observation-list"><p class="muted">No evaluation run yet.</p></div>
     </section>

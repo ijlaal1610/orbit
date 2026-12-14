@@ -93,3 +93,8 @@ The planner predicts passes with Skyfield, computes culmination pointing, ranks 
 ## Scheduled-pass tracking controller
 
 A one-second controller loop observes planned mission windows. It starts the software mount tracker only when autonomy is enabled, the station coordinates and equipment profile are configured, the orbital cache is fresh, a scheduled satellite exists, and at least one verified signal matches the station's antenna and receiver. It stops at the end of the window or when visibility, catalogue freshness, or safety conditions fail. Manual movement, manual tracking, stop, and emergency stop override autonomous control. The controller reports simulation state only; it does not start SDR capture or control physical hardware.
+
+
+## Radio metadata sources
+
+The signal catalogue merges operator-maintained overrides with active, confirmed downlink records from the public SatNOGS DB REST API. ORBIT stores source identifiers, refresh timestamps, and CC BY-SA 4.0 attribution. Only downlink frequencies are imported; uplink fields are deliberately ignored. SatNOGS is community-maintained, so its entries are advisory and may be incomplete or inaccurate. The equipment compatibility filter is not a guarantee that a signal is receivable or decodable.

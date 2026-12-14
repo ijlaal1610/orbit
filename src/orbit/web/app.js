@@ -787,3 +787,15 @@ async function loadAutonomyStatus() {
 }
 loadAutonomyStatus();
 window.setInterval(loadAutonomyStatus, 30000);
+
+$("autonomy-satnogs-refresh-button").addEventListener("click", async () => {
+  const button = $("autonomy-satnogs-refresh-button");
+  button.disabled = true;
+  $("autonomy-message").textContent = "Refreshing public SatNOGS DB downlink metadata…";
+  try {
+    const result = await api("/api/autonomy/signals/refresh", {method:"POST"});
+    $("autonomy-message").textContent = "SatNOGS data refreshed · " + result.satellite_count + " satellites · " + result.transmitter_count + " active downlinks · " + result.license + ".";
+    await loadAutonomyStatus();
+  } catch (error) { $("autonomy-message").textContent = error.message; }
+  finally { button.disabled = false; }
+});
