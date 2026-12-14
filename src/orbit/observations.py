@@ -269,3 +269,91 @@ def unlink_observation_asset(data_dir: Path, observation_id: int, asset_link_id:
             (asset_link_id, observation_id),
         )
         return cursor.rowcount > 0
+
+
+
+def create_observations_from_passes(data_dir: Path, selected_passes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Create planned sessions from reviewed pass predictions without duplicating them."""
+    import re
+
+    if not isinstance(selected_passes, list) or not selected_passes:
+        raise ValueError("Select at least one predicted pass")
+    if len(selected_passes) > 100:
+        raise ValueError("A maximum of 100 passes can be scheduled at once")
+
+    prepared: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+    now = datetime.now(timezone.utc)
+    for index, item in enumerate(selected_passes):
+        if not isinstance(item, dict):
+            raise ValueError(f"Pass {index + 1} must be an object")
+        name = str(item.get("name", "")).strip()
+        norad_id = str(item.get("norad_id", "")).strip()
+        if not name or len(name) > 200:
+            raise ValueError(f"Pass {index + 1}: satellite name is required and must be at most 200 characters")
+        if not re.fullmatch(r"[0-9]{1,20}", norad_id):
+            raise ValueError(f"Pass {index + 1}: a numeric NORAD ID is required")
+        start = _normalise_time(item.get("rise"), f"pass {index + 1} rise")
+        end = _normalise_time(item.get("set"), f"pass {index + 1} set")
+        if end <= start:
+            raise ValueError(f"Pass {index + 1}: set time must be after rise time")
+        if datetime.fromisoformat(start) <= now:
+            raise ValueError(f"Pass {index + 1}: only upcoming passes can be scheduled")
+        key = (norad_id, start, end)
+        if key in seen:
+            continue
+        seen.add(key)
+        peak = item.get("culmination")
+        peak_text = _normalise_time(peak, f"pass {index + 1} culmination") if peak else ""
+        if peak_text and not start <= peak_text <= end:
+            raise ValueError(f"Pass {index + 1}: culmination must fall between rise and set")
+        elevation = item.get("minimum_elevation_deg", 10)
+        try:
+            elevation = float(elevation)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Pass {index + 1}: minimum elevation must be numeric") from exc
+        if not 0 <= elevation <= 90:
+            raise ValueError(f"Pass {index + 1}: minimum elevation must be between 0 and 90")
+        epoch = str(item.get("orbital_epoch", ""))[:80] or None
+        notes = f"Automatically scheduled from reviewed pass prediction. Peak: {peak_text or 'not supplied'}. Minimum elevation: {elevation:g}°."
+        prepared.append({
+            "satellite_name": name,
+            "satellite_norad_id": norad_id,
+            "scheduled_start": start,
+            "scheduled_end": end,
+            "notes": notes,
+            "data_source": "CelesTrak GP/OMM",
+            "orbital_epoch": epoch,
+        })
+
+    initialise_database(data_dir)
+    created: list[dict[str, Any]] = []
+    duplicates: list[dict[str, Any]] = []
+    with _database(data_dir) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        for payload in prepared:
+            key = (payload["satellite_norad_id"], payload["scheduled_start"], payload["scheduled_end"])
+            existing = connection.execute(
+                """SELECT * FROM observations
+                   WHERE satellite_norad_id = ? AND scheduled_start = ? AND scheduled_end = ?
+                   ORDER BY id LIMIT 1""",
+                key,
+            ).fetchone()
+            if existing:
+                duplicates.append(_row_to_dict(existing))
+                continue
+            timestamp = _utc_now()
+            cursor = connection.execute(
+                """INSERT INTO observations (
+                    satellite_norad_id, satellite_name, scheduled_start, scheduled_end,
+                    status, notes, data_source, orbital_epoch, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, 'planned', ?, ?, ?, ?, ?)""",
+                (
+                    payload["satellite_norad_id"], payload["satellite_name"],
+                    payload["scheduled_start"], payload["scheduled_end"], payload["notes"],
+                    payload["data_source"], payload["orbital_epoch"], timestamp, timestamp,
+                ),
+            )
+            row = connection.execute("SELECT * FROM observations WHERE id = ?", (cursor.lastrowid,)).fetchone()
+            created.append(_row_to_dict(row))
+    return {"created": created, "duplicates": duplicates}
