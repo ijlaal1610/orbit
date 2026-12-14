@@ -5,6 +5,8 @@ const toIso = (value) => value ? new Date(value).toISOString() : null;
 let viewer = null;
 let searchTimer = null;
 let selectedOrbitalEpoch = null;
+let availablePasses = [];
+const selectedPassIndexes = new Set();
 const satdumpPolling = new Set();
 let satdumpProfiles = [];
 let sdrCaptureRecords = [];
@@ -66,13 +68,66 @@ async function loadPositions() {
 }
 
 function renderPasses(passes) {
+  availablePasses = passes.slice(0, 50);
+  selectedPassIndexes.clear();
   const body = $("pass-rows"); body.replaceChildren();
-  for (const item of passes.slice(0, 50)) {
+  for (const [index, item] of availablePasses.entries()) {
     const tr = document.createElement("tr");
-    for (const value of [item.name, fmt(item.rise), fmt(item.culmination), fmt(item.set)]) { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); }
-    const action = document.createElement("td"); const button = document.createElement("button"); button.className = "tiny-button"; button.textContent = "＋ Plan"; button.addEventListener("click", () => fillObservation(item)); action.appendChild(button); tr.appendChild(action); body.appendChild(tr);
+    for (const value of [item.name, fmt(item.rise), fmt(item.culmination), fmt(item.set)]) {
+      const td = document.createElement("td"); td.textContent = value; tr.appendChild(td);
+    }
+    const action = document.createElement("td");
+    const selectLabel = document.createElement("label"); selectLabel.className = "pass-select-label";
+    const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.className = "pass-select"; checkbox.value = String(index);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) selectedPassIndexes.add(index); else selectedPassIndexes.delete(index);
+      updatePassSelection();
+    });
+    selectLabel.append(checkbox, document.createTextNode(" Select"));
+    const button = document.createElement("button"); button.className = "tiny-button"; button.textContent = "＋ Plan";
+    button.addEventListener("click", () => fillObservation(item));
+    action.append(selectLabel, button); tr.appendChild(action); body.appendChild(tr);
   }
-  if (!passes.length) body.innerHTML = '<tr><td colspan="5">No qualifying passes found in this window.</td></tr>';
+  if (!availablePasses.length) {
+    const row = document.createElement("tr"); const cell = document.createElement("td");
+    cell.colSpan = 5; cell.textContent = "No qualifying passes found in this window."; row.appendChild(cell); body.appendChild(row);
+  }
+  updatePassSelection();
+}
+
+function updatePassSelection() {
+  const count = selectedPassIndexes.size;
+  const button = $("schedule-selected-passes");
+  if (button) button.disabled = count === 0;
+  const label = $("selected-pass-count");
+  if (label) label.textContent = count ? `${count} pass(es) selected for review` : "Select passes to schedule them together.";
+}
+
+async function scheduleSelectedPasses() {
+  const button = $("schedule-selected-passes");
+  const selected = [...selectedPassIndexes].sort((a, b) => a - b).map((index) => availablePasses[index]).filter(Boolean);
+  if (!selected.length) return;
+  button.disabled = true;
+  $("pass-schedule-message").textContent = "Saving selected observation sessions…";
+  try {
+    const result = await api("/api/observations/from-passes", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({passes: selected})
+    });
+    const parts = [];
+    if (result.created_count) parts.push(`${result.created_count} session(s) scheduled`);
+    if (result.duplicate_count) parts.push(`${result.duplicate_count} already existed and were skipped`);
+    $("pass-schedule-message").textContent = parts.join("; ") || "No new sessions were created.";
+    selectedPassIndexes.clear();
+    for (const checkbox of document.querySelectorAll(".pass-select")) checkbox.checked = false;
+    updatePassSelection();
+    await loadObservations();
+  } catch (error) {
+    $("pass-schedule-message").textContent = error.message;
+  } finally {
+    updatePassSelection();
+  }
 }
 
 function fillObservation(item) {
@@ -166,6 +221,7 @@ $("refresh-button").addEventListener("click", async () => {
 });
 $("satellite-search").addEventListener("input",(event) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadSatellites(event.target.value.trim()).catch((error) => message(error.message,true)),250); });
 $("positions-button").addEventListener("click",loadPositions);
+$("schedule-selected-passes").addEventListener("click", scheduleSelectedPasses);
 $("passes-button").addEventListener("click",async () => {
   const body = $("pass-rows"); body.innerHTML = '<tr><td colspan="5">Calculating…</td></tr>';
   try { const data = await api("/api/passes?hours=24&minimum_elevation=10"); renderPasses(data.passes); }
