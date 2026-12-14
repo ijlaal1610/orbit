@@ -772,3 +772,16 @@ $("autonomy-schedule-button").addEventListener("click", async () => {
 });
 
 loadAutonomyProfile();
+
+async function loadAutonomyStatus() {
+  try {
+    const status = await api("/api/autonomy/status");
+    const time = status.last_run_at ? " · last check " + fmt(status.last_run_at) : "";
+    const details = status.created_count !== undefined
+      ? " · " + status.created_count + " new / " + (status.duplicate_count || 0) + " duplicate missions"
+      : "";
+    $("autonomy-message").textContent = "Scheduler: " + status.state + " · " + (status.message || "") + details + time;
+  } catch (error) { $("autonomy-message").textContent = "Scheduler status unavailable: " + error.message; }
+}
+loadAutonomyStatus();
+window.setInterval(loadAutonomyStatus, 30000);

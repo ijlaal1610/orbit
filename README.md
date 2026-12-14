@@ -97,7 +97,7 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 
 Observation times must include a timezone; the dashboard converts browser-local times to UTC before saving. Session data is stored in `ORBIT_DATA_DIR/observations.sqlite3` (default: `./data/observations.sqlite3`). It is not uploaded to a cloud service.
 
-Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, position and pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible. Current positions are calculated snapshots, not continuous live telemetry.
+The background service refreshes the default CelesTrak active-satellite catalogue when it is six hours old, and pauses autonomous scheduling if the cache is older than 24 hours. Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, position and pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible. Current positions are calculated snapshots, not continuous live telemetry.
 
 A static project demo is prepared in `docs/` for GitHub Pages; it is not a live backend. The local ORBIT dashboard and API still require a running Python host.
 
@@ -151,4 +151,4 @@ ORBIT is released under the MIT License. See [LICENSE](LICENSE).
 
 ORBIT does not infer radio frequencies or decoding protocols from TLE/OMM orbital elements. Configure the station antenna and receiver frequency ranges, supported modulation and polarization in the autonomy equipment profile, then maintain verified satellite channel information in the signal catalogue. Only passes whose signal metadata matches both the antenna and receiver are eligible. Missing or incompatible signal metadata means the satellite is rejected, not guessed.
 
-Set enabled=true in the equipment profile to allow the autonomous scheduling endpoint to create future observation sessions. This milestone provides on-demand evaluation and scheduling APIs; it does not yet run an unattended background scheduler or automatically start SDR capture. Physical mount motion and RF reception remain unavailable until hardware drivers and equipment are commissioned. All operations remain receive-only.
+Set enabled=true in the equipment profile to allow the autonomous scheduling endpoint to create future observation sessions. An opt-in background scheduler checks every five minutes, refreshes the active CelesTrak catalogue every six hours, evaluates the next 48 hours, and schedules compatible passes with duplicate prevention. It does not yet automatically start SDR capture or begin unattended physical mount tracking. Physical mount motion and RF reception remain unavailable until hardware drivers and equipment are commissioned. All operations remain receive-only.
