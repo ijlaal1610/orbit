@@ -38,7 +38,8 @@
 - [x] Enforce capture duration, sample-rate, frequency, and file-size limits.
 - [x] SatDump CLI discovery and version reporting.
 - [x] Safe offline processing jobs for completed real RTL-SDR .cu8 recordings.
-- [ ] Curated satellite/payload decoder profiles and compatibility metadata.
+- [x] Initial curated NOAA APT and Meteor LRPT decoder profiles with documented pipeline IDs and compatibility cautions.
+- [ ] Pipeline-specific parameter entry and compatibility validation.
 - [ ] Parse SatDump products and link outputs to observation sessions.
 - [x] Synthetic I/Q signal generation for hardware-free development.
 - [x] FFT spectrum and waterfall visualisation for completed recordings.
