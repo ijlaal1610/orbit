@@ -40,10 +40,12 @@
 - [x] Safe offline processing jobs for completed real RTL-SDR .cu8 recordings.
 - [x] Initial curated NOAA APT and Meteor LRPT decoder profiles with documented pipeline IDs and compatibility cautions.
 - [x] Profile-specific parameter forms and allow-listed validation for initial NOAA/Meteor profiles.
-- [x] Discover supported SatDump image and metadata products with job/capture provenance.\n- [x] Expose safe product listing and image-preview API endpoints.\n- [ ] Link decoder products to observation sessions.
+- [x] Discover supported SatDump image and metadata products with job/capture provenance.
+- [x] Expose safe product listing and image-preview API endpoints.
+- [x] Link captures, SatDump jobs, and individual decoder products to observation sessions.
 - [x] Synthetic I/Q signal generation for hardware-free development.
 - [x] FFT spectrum and waterfall visualisation for completed recordings.
-- [ ] Link capture records to observation sessions.
+- [x] Link capture records to observation sessions.
 - [ ] Document antenna/feed suitability per satellite and band.
 
 ## Phase 4 — Hardware simulation
