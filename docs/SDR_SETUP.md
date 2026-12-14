@@ -79,6 +79,21 @@ A centre frequency is a receiver setting, not a guarantee of compatibility or pe
 
 Only receive signals you are permitted to receive. Do not attempt to decode private, encrypted, access-controlled, or otherwise protected communications. Do not transmit or uplink. Check applicable Indian rules and the receiver/antenna specifications before operation.
 
-## Decoder status
+## SatDump offline processing
 
-SatDump is currently detected as an optional installed tool, but ORBIT does not launch it yet. The next decoder milestone is a profile-driven integration with explicit satellite, band, modulation, and decoder compatibility metadata, plus retention of decoder version and output provenance.
+Install SatDump separately and ensure the `satdump` executable is available on the same host and PATH used to run ORBIT. The dashboard checks the executable and reports its version. Select a completed real RTL-SDR capture and enter the pipeline identifier supported by your target signal. ORBIT launches the documented offline CLI form:
+
+~~~text
+satdump pipeline <pipeline_id> baseband <capture.cu8> <output-directory> --samplerate <sample-rate> --baseband_format cu8
+~~~
+
+The integration uses an argument array (not a shell), restricts pipeline identifiers to lowercase letters, numbers, and underscores, allows one processing job at a time, and stops waiting after 30 minutes. Job status, return code, stdout/stderr excerpts, and output directory are stored under `ORBIT_DATA_DIR/satdump/`. The output directory is preserved for inspection; ORBIT does not yet parse product files into its own catalogue.
+
+API endpoints:
+
+- `GET /api/satdump` — SatDump availability and version.
+- `GET /api/satdump/jobs` — list processing jobs.
+- `POST /api/satdump/jobs` — start offline processing with `capture_id` and `pipeline_id`.
+- `GET /api/satdump/jobs/{id}` — inspect a processing job.
+
+SatDump pipeline names and required options vary by satellite and signal. Consult the [official SatDump documentation](https://docs.satdump.org/) before choosing a pipeline. Synthetic captures cannot be processed through this workflow, and successful command execution alone does not establish that decoded products are scientifically valid.
