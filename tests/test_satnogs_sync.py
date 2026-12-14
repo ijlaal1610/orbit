@@ -51,3 +51,15 @@ def test_signal_catalogue_merges_operator_and_satnogs_entries(tmp_path):
     path.write_text('{"satellites":{"25544":[{"frequency_hz":145800000,"modulation":"FM","polarization":"RHCP","source":"SatNOGS"}]}}')
     merged = autonomy.load_signal_catalogue(tmp_path)
     assert len(merged["satellites"]["25544"]) == 2
+
+
+
+def test_operator_signal_overrides_matching_community_entry(tmp_path):
+    autonomy.save_signal_catalogue(tmp_path, {"satellites": {"25544": [{
+        "frequency_hz": 145800000, "modulation": "FM",
+        "polarization": "RHCP", "source": "operator correction",
+    }]}})
+    path = tmp_path / "satnogs_signal_catalogue.json"
+    path.write_text('{"satellites":{"25544":[{"frequency_hz":145800000,"modulation":"FM","polarization":"RHCP","source":"SatNOGS"}]}}')
+    merged = autonomy.load_signal_catalogue(tmp_path)
+    assert merged["satellites"]["25544"][0]["source"] == "operator correction"

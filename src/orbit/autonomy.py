@@ -105,7 +105,7 @@ def load_signal_catalogue(data_dir: Path) -> dict[str, Any]:
     operator = load_operator_signal_catalogue(data_dir)
     community = _read_json(data_dir / "satnogs_signal_catalogue.json", {"satellites": {}})
     merged: dict[str, list[dict]] = {}
-    for source in (community, operator):
+    for source in (operator, community):
         for norad, entries in source.get("satellites", {}).items():
             target = merged.setdefault(str(norad), [])
             seen = {(x.get("frequency_hz"), x.get("modulation"), x.get("polarization")) for x in target}
@@ -185,7 +185,7 @@ def refresh_satnogs_signals(data_dir: Path) -> dict[str, Any]:
     grouped: dict[str, list[dict]] = {}
     refreshed = datetime.now(timezone.utc).isoformat()
     for transmitter in transmitters:
-        if transmitter.get("alive") is False or transmitter.get("unconfirmed") is True:
+        if transmitter.get("alive") is False or str(transmitter.get("unconfirmed", "false")).lower() == "true":
             continue
         low, high = transmitter.get("downlink_low"), transmitter.get("downlink_high")
         try:
@@ -213,6 +213,7 @@ def refresh_satnogs_signals(data_dir: Path) -> dict[str, Any]:
         description = str(transmitter.get("description") or "")
         polarization_match = re.search(r"\b(RHCP|LHCP|RH|LH|HORIZONTAL|VERTICAL|LINEAR)\b", description.upper())
         polarization = polarization_match.group(1) if polarization_match else "UNSPECIFIED"
+        polarization = {"RH": "RHCP", "LH": "LHCP"}.get(polarization, polarization)
         frequency = (low + high) / 2.0
         uuid = str(transmitter.get("uuid") or "unknown")
         grouped.setdefault(str(norad), []).append({
@@ -294,7 +295,8 @@ def compatible_signals_for_satellite(norad_id: str, profile: dict, signal_catalo
             continue
         if signal.get("modulation") not in profile.get("modulations", []):
             continue
-        if signal.get("polarization", "UNSPECIFIED") not in profile.get("polarizations", []):
+        if ("ANY" not in profile.get("polarizations", [])
+                and signal.get("polarization", "UNSPECIFIED") not in profile.get("polarizations", [])):
             continue
         matches.append(signal)
     return matches
@@ -331,7 +333,8 @@ def evaluate_opportunities(records: list[dict], latitude: float, longitude: floa
                 reasons.append("outside receiver band"); continue
             if signal["modulation"] not in profile.get("modulations", []):
                 reasons.append("unsupported modulation"); continue
-            if signal.get("polarization", "UNSPECIFIED") not in profile.get("polarizations", []):
+            if ("ANY" not in profile.get("polarizations", [])
+                    and signal.get("polarization", "UNSPECIFIED") not in profile.get("polarizations", [])):
                 reasons.append("unsupported polarization"); continue
             compatible.append(signal)
         if not compatible:
