@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ORBIT — receive-first satellite ground station software demo.">
+<title>ORBIT — Ground Station Demo</title>
+<style>
+:root{color-scheme:dark;--bg:#080f1c;--panel:#101c2e;--line:#263a54;--text:#edf5ff;--muted:#9aacc2;--cyan:#6ad9e8;--green:#83dfb1}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#193657 0,transparent 38%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}.top{display:flex;justify-content:space-between;align-items:center;padding:22px max(5vw,20px);border-bottom:1px solid var(--line)}.brand{font-weight:800;letter-spacing:.2em}.brand span{color:var(--cyan)}.top a,.link{color:var(--cyan);text-decoration:none}main{max-width:1100px;margin:auto;padding:54px 24px}.eyebrow{font:11px monospace;letter-spacing:.16em;color:var(--cyan)}h1{font-size:clamp(40px,7vw,72px);line-height:1.02;letter-spacing:-.05em;margin:12px 0}.lead,.muted{color:var(--muted);line-height:1.7}.notice{border:1px solid #7b6534;background:#2b2517;color:#f4d99b;border-radius:10px;padding:14px 16px;margin:26px 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:26px 0}.card{background:linear-gradient(145deg,#13233a,#0d1727);border:1px solid var(--line);border-radius:14px;padding:20px}.card small{color:var(--muted);font:11px monospace}.card strong{display:block;font-size:22px;margin:12px 0}.section{margin-top:38px}.section h2{font-size:25px}.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center}select,button{border:1px solid var(--line);border-radius:8px;padding:12px;background:#0b1728;color:var(--text);font:inherit}button{background:var(--cyan);color:#06121e;font-weight:700;cursor:pointer}.preview{border:1px solid var(--line);border-radius:12px;background:#0c1829;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px}.visual{min-height:190px;border-radius:9px;background:radial-gradient(ellipse at 50% 50%,#2d6681 0,#17384f 32%,#0b1729 70%);display:grid;place-items:center;position:relative;overflow:hidden}.visual:before{content:"";width:150px;height:150px;border:1px solid #65c6d7;border-radius:50%;box-shadow:0 0 0 22px #64cad01b,0 0 0 50px #64cad010}.visual:after{content:"ORBIT / DEMO";position:absolute;bottom:14px;font:10px monospace;letter-spacing:.2em;color:#b4dce8}.profile-info p{color:var(--muted);line-height:1.6}.tag{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:5px 9px;color:var(--green);font:10px monospace}.features{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.feature{padding:18px;border:1px solid var(--line);border-radius:10px;background:#0d1828}.feature h3{margin:0 0 8px}.feature p{color:var(--muted);font-size:13px;line-height:1.6}footer{margin-top:50px;padding:22px 0;border-top:1px solid var(--line);color:var(--muted);font:11px monospace;display:flex;justify-content:space-between;gap:16px}@media(max-width:700px){main{padding:36px 18px}.grid,.features,.preview{grid-template-columns:1fr}.top{padding:18px}.toolbar{align-items:stretch;flex-direction:column}select,button{width:100%}footer{flex-direction:column}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">◉ <span>ORBIT</span></div><a href="https://github.com/ijlaal1610/orbit">View source on GitHub ↗</a></header>
+<main>
+<p class="eyebrow">RECEIVE-FIRST SATELLITE GROUND STATION</p>
+<h1>Explore the<br><span style="color:var(--cyan)">ORBIT</span> software.</h1>
+<p class="lead">A modular workstation for satellite tracking, observation planning, receive-only SDR capture, and offline payload decoding.</p>
+<div class="notice"><strong>Static demo — not connected to a ground station.</strong><br>This GitHub Pages site is an interactive product tour. It does not fetch live orbital data, run the Python API, access SDR hardware, or execute SatDump. The full application runs on an ORBIT host.</div>
+<div class="grid">
+<div class="card"><small>PHASE 01 · TRACKING</small><strong>Orbital catalogue</strong><span class="muted">Satellite records, positions and pass predictions.</span></div>
+<div class="card"><small>PHASE 02 · OPERATIONS</small><strong>Observatory log</strong><span class="muted">Plan sessions, track outcomes and export records.</span></div>
+<div class="card"><small>PHASE 03 · RECEIVE</small><strong>SDR + SatDump</strong><span class="muted">Bounded I/Q capture and offline decoding workflow.</span></div>
+</div>
+<section class="section">
+<p class="eyebrow">PROFILE EXPLORER</p><h2>Decoder profile catalogue</h2>
+<div class="toolbar"><label for="profile">Select a profile</label><select id="profile"><option value="noaa">NOAA APT</option><option value="meteor">Meteor-M2 LRPT 72k</option><option value="meteorx">Meteor-M2-X LRPT 72k</option><option value="meteor80">Meteor-M2-X LRPT 80k</option></select><button id="details">Show profile details</button></div>
+<div class="preview" style="margin-top:16px"><div class="visual" aria-label="Illustrative non-data visualization"></div><div class="profile-info"><span class="tag">DOCUMENTED PIPELINE PROFILE</span><h3 id="profile-title">NOAA APT</h3><p id="profile-copy">Legacy analog weather-image workflow. Use archived recordings or verify current spacecraft status before planning reception.</p><p id="profile-pipeline" class="muted">Pipeline: noaa_apt · Input: cu8</p><p class="muted">This is a profile explainer, not a decoded satellite image or RF observation.</p><a class="link" href="https://docs.satdump.org/md_docs_2pages_2Pipelines.html">SatDump pipeline documentation ↗</a></div></div>
+</section>
+<section class="section"><p class="eyebrow">CAPABILITIES</p><h2>Designed to grow from software to hardware</h2><div class="features">
+<div class="feature"><h3>3D satellite view</h3><p>Interactive Earth visualisation using satellite position calculations from cached orbital elements.</p></div>
+<div class="feature"><h3>Pass planning</h3><p>Observer-specific pass predictions with station coordinates and elevation constraints.</p></div>
+<div class="feature"><h3>Receive-only capture</h3><p>RTL-SDR capture limits, simulator-labelled synthetic data, and spectrum/waterfall analysis.</p></div>
+<div class="feature"><h3>Product provenance</h3><p>Decoder products linked to their SatDump job and source recording, with safe image previews.</p></div>
+</div></section>
+<section class="section"><p class="eyebrow">RUN THE FULL APPLICATION</p><h2>Use the local ORBIT host</h2><p class="muted">The backend is intentionally separate from this static preview. Follow the installation instructions in the repository README to run FastAPI, configure a station, connect a receiver, and optionally install SatDump.</p><a class="link" href="https://github.com/ijlaal1610/orbit#quick-start">Open installation guide ↗</a></section>
+<footer><span>ORBIT · SOFTWARE DEMO · NO LIVE RF DATA</span><span>MIT License</span></footer>
+</main>
+<script>
+const profiles={noaa:{title:"NOAA APT",copy:"Legacy analog weather-image workflow. Use archived recordings or verify current spacecraft status before planning reception.",pipeline:"noaa_apt"},meteor:{title:"Meteor-M2 LRPT 72k",copy:"Digital low-rate picture transmission profile. Confirm spacecraft status and the recording's signal variant before processing.",pipeline:"meteor_m2_lrpt"},meteorx:{title:"Meteor-M2-X LRPT 72k",copy:"Separate 72k pipeline profile with its own documented decoder options. Reed-Solomon checks are available.",pipeline:"meteor_m2-x_lrpt"},meteor80:{title:"Meteor-M2-X LRPT 80k",copy:"Use only when the recording is known to be the 80k variant; do not select it just because another profile fails.",pipeline:"meteor_m2-x_lrpt_80k"}};
+function render(){const p=profiles[document.getElementById("profile").value];document.getElementById("profile-title").textContent=p.title;document.getElementById("profile-copy").textContent=p.copy;document.getElementById("profile-pipeline").textContent="Pipeline: "+p.pipeline+" · Input: cu8"}
+document.getElementById("profile").addEventListener("change",render);document.getElementById("details").addEventListener("click",render);render();
+</script>
+</body></html>
