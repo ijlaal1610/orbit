@@ -128,7 +128,7 @@ This is the next major engineering milestone.
 - [x] Persist segment capture lifecycle, actual timing/byte metadata, Doppler fields, stop reasons and product references.
 - [x] Add a durable FIFO decoder queue with duplicate-capture protection and single-claim semantics.
 - [x] Mark in-flight capture/decode work interrupted after restart while preserving queued work for a worker.
-- [ ] Connect the ledger and queue to autonomous receiver execution, actual capture sequencing and SatDump worker lifecycle.
+- [ ] Connect the ledger and queue to autonomous receiver execution and actual capture sequencing.\n- [x] Implement a standalone SatDump queue worker that claims durable jobs, persists SatDump job IDs, polls completion and records product associations.
 
 This milestone implements persistence and state primitives only. It does not start SDR/SatDump processes, resume interrupted hardware work automatically, or claim full-pass reception.
 
@@ -142,3 +142,16 @@ This milestone implements persistence and state primitives only. It does not sta
 - [ ] Integrate this coordinator into ReceiverAutomation and add a managed SatDump queue worker plus restart/operator recovery controls.
 
 This coordinator is implemented as a separately tested execution component. It is not yet wired into the autonomous controller; real RTL-SDR hardware and RF timing remain unvalidated.
+
+
+### Priority 1 progress — durable SatDump queue worker
+
+- [x] Add a single-worker SatDump consumer for queued real RTL-SDR segment recordings.
+- [x] Persist the SatDump job ID against both the queue entry and its segment before polling.
+- [x] Record completed, failed and unavailable decoder outcomes without silently retrying failed jobs.
+- [x] Link SatDump jobs and discovered products to their source observation; persist product metadata on the segment.
+- [x] Add tests for queue claiming, job association, completion and start failure.
+- [ ] Integrate the worker and segment coordinator into the live ReceiverAutomation lifecycle.
+- [ ] Add dashboard queue/segment progress and explicit operator recovery controls.
+
+The worker is implemented and CI-tested as a separate component. It does not yet consume work from the live autonomous receiver, and interrupted processing is intentionally not resumed automatically.

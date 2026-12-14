@@ -47,7 +47,7 @@ Use this as the project-wide acceptance checklist. Checkboxes describe required 
 - [x] Acquisition-time Doppler correction.
 - [ ] Multi-segment full-pass capture.
 - [ ] Continuous/per-segment Doppler retuning.
-- [ ] Durable capture segment and decoder queues.
+- [x] Durable capture segment manifests and decoder queue primitives.\n- [x] Standalone SatDump queue worker with persisted job association and terminal outcomes.
 - [ ] Crash/restart recovery with duplicate prevention.
 - [ ] SoapySDR autonomous capture backend.
 - [ ] Device health, disk-space and sample-loss diagnostics.
@@ -96,7 +96,7 @@ Use this as the project-wide acceptance checklist. Checkboxes describe required 
 
 - [x] GitHub Actions CI for pytest and JavaScript syntax.
 - [x] Baseline 84 passing tests.
-- [ ] Segmented receiver test suite.
+- [x] Unit tests for segment planning, sequential capture coordinator and durable SatDump queue worker.\n- [ ] Integrated autonomous segmented-receiver test suite.
 - [ ] Backend hardware-in-loop tests.
 - [ ] Security review for any non-local deployment.
 - [ ] Backup/restore and upgrade/rollback verification.
@@ -126,3 +126,13 @@ ORBIT is not complete merely because all software checkboxes are checked. A hard
 - [x] Record actual segment timing, file bytes, capture path, inter-segment gap and failed/partial states.
 - [x] Associate each recording with its observation and queue supported decoding work durably.
 - [ ] Wire the coordinator into autonomous receiver lifecycle, implement SatDump queue worker and dashboard segment timeline.
+
+
+## Incremental completion record — SatDump queue worker
+
+- [x] Claim durable segment decode jobs in FIFO order.
+- [x] Launch SatDump only against the corresponding real RTL-SDR capture.
+- [x] Persist the SatDump job identifier and associate products with the originating observation and segment.
+- [x] Record success/failure and avoid automatic retries after an unsafe or failed start.
+- [x] Verify worker behaviour in GitHub Actions.
+- [ ] Connect the worker to live autonomous receiver orchestration and expose queue state in the dashboard.
