@@ -14,10 +14,28 @@ Orbital elements are time-sensitive estimates. They are not precision ephemeride
 
 ## Skyfield
 
-Skyfield is used for time scales, satellite propagation, observer geometry, and pass-event calculations:
+Skyfield is used for time scales, satellite propagation, observer geometry, current sub-satellite points, and pass-event calculations:
 
 - Documentation: https://rhodesmill.org/skyfield/
 - Project: https://github.com/skyfielders/python-skyfield
+
+## CesiumJS
+
+The browser dashboard uses CesiumJS for its interactive 3D globe:
+
+- Project and documentation: https://cesium.com/platform/cesiumjs/
+- Loaded from the CesiumJS public distribution CDN.
+- The globe is configured without Cesium ion terrain or imagery services.
+
+## OpenStreetMap
+
+The dashboard uses standard OpenStreetMap raster tiles for globe imagery:
+
+- Tile service: https://tile.openstreetmap.org/{z}/{x}/{y}.png
+- Attribution: © OpenStreetMap contributors
+- Copyright and usage policy: https://www.openstreetmap.org/copyright
+
+The OpenStreetMap tile service has a usage policy. Production deployments with substantial traffic should use a suitable commercial or self-hosted tile provider rather than assuming the community tile servers are an unlimited CDN.
 
 ## Future data integrations
 
