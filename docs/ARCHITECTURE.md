@@ -1,100 +1,81 @@
 # ORBIT Architecture
 
+ORBIT is a local-first, receive-first satellite ground-station platform. Its software can plan and process observation missions without physical antenna automation. Hardware integrations are isolated behind explicit capability and safety boundaries.
+
+![ORBIT system architecture](images/system-architecture.svg)
+
 ## Design principles
 
-- **Receive-first:** no transmit path is implemented in the initial phases.
-- **Offline-capable core:** cached orbital elements and the local observation database work without a live internet connection.
-- **Hardware-independent:** the API and scheduler must work with a simulator.
-- **Explicit provenance:** every catalogue record and planned observation retains its source and orbital epoch where available.
-- **Fail-safe:** loss of control, stale data, or sensor disagreement must stop motion rather than guess.
+- **Receive-first:** no transmitter, uplink, or transmit API is implemented.
+- **Offline-capable core:** cached orbital elements and local observation records remain usable without a live connection, subject to data age.
+- **Hardware-independent planning:** scheduling and controller workflows can be exercised with the software mount simulator.
+- **Explicit provenance:** catalogue source, orbital epoch, capture, decoder job, and product relationships are retained.
+- **Fail-safe behaviour:** stale data, missing compatibility metadata, or failed safety checks must reject or stop an operation rather than guess.
+- **Local data ownership:** the default database and recordings remain on the ORBIT host.
 
 ## Logical components
 
-```text
-Browser dashboard
-       |
-       v
-FastAPI application ---- Configuration / station profile
-       |
-       +---- Satellite catalogue service ---- CelesTrak GP data
-       |
-       +---- Orbit engine (Skyfield) / pass predictor
-       |
-       +---- Observation service ---- SQLite (observations.sqlite3)
-       |          +---- Scheduled sessions and status
-       |          +---- Notes and actual observation times
-       |          +---- CSV / JSON export
-       |
-       +---- Hardware abstraction layer (future)
-                    +---- Simulator
-                    +---- ESP32 controller (future)
-                    +---- Position feedback / limit switches
-```
+1. **Browser dashboard** — interactive globe, mission planning, observatory history, SDR and simulator controls.
+2. **FastAPI application** — local API boundary and OpenAPI documentation.
+3. **Catalogue service** — refreshes and caches public CelesTrak GP/OMM records.
+4. **Orbit engine** — Skyfield position and pass calculations.
+5. **Observatory service** — SQLite sessions, status, notes, exports, and asset links.
+6. **Signal/equipment intelligence** — operator-maintained signal metadata, attributed SatNOGS downlink records, and station compatibility profiles.
+7. **Autonomy scheduler/controller** — deduplicated compatible mission scheduling and simulated scheduled-pass tracking.
+8. **Receiver orchestration** — opt-in RTL-SDR acquisition, bounded recordings, acquisition-time Doppler correction, and supported SatDump job dispatch.
+9. **Software mount simulator** — azimuth/elevation movement model, soft limits, stop, and latched emergency stop.
+10. **Future physical controller** — not implemented; must enforce critical limits locally in hardware.
 
-## Phase 1 data flow
+## Data and mission flow
 
-1. The catalogue service downloads public GP/OMM data when explicitly refreshed.
-2. The catalogue validates and stores the returned records in a local JSON cache.
-3. Skyfield loads cached orbital elements and computes satellite positions.
-4. The pass predictor computes rise, culmination, and set events for a configured observer.
-5. FastAPI exposes results to the local dashboard and API clients.
+![ORBIT autonomous mission workflow](images/autonomy-workflow.svg)
 
-## Phase 2 observation data flow
+The planner combines fresh orbital data, observer coordinates, equipment capabilities, and verified signal metadata. A pass is eligible only if the antenna and receiver profiles match at least one declared downlink. Missing signal metadata is incompatible; orbital elements are not a source of radio frequency or protocol information.
 
-1. A user creates an observation session with a satellite identity and a timezone-aware UTC schedule.
-2. ORBIT stores the schedule, status, notes, source label, and orbital element epoch in SQLite.
-3. The user updates the session status and records actual observation start/end times and notes.
-4. The dashboard displays history and filters by status; API clients can export CSV or JSON.
-5. Stored timestamps are normalised to UTC. The local database is created automatically in `ORBIT_DATA_DIR`.
+The scheduler is opt-in. It refreshes the active catalogue on its configured interval, refuses autonomous scheduling when the cache is older than the allowed freshness window, evaluates upcoming passes, and creates sessions with duplicate prevention. A separate controller tracks scheduled compatible windows on the software mount simulator. Manual controls and emergency stop take priority.
 
-## Phase 3 receive-only capture flow
+## Receive and decode flow
 
-1. The device discovery endpoint checks optional SoapySDR bindings and the RTL-SDR command-line tools without transmitting.
-2. A capture request is validated against frequency, sample-rate, duration, and estimated file-size limits.
-3. The simulator writes explicitly labelled synthetic bytes, or the RTL-SDR backend invokes rtl_sdr with an argument list and no shell.
-4. Raw unsigned 8-bit interleaved I/Q samples and JSON metadata are stored under ORBIT_DATA_DIR/captures.
-5. Capture status and download endpoints expose the local recording to the dashboard.
-6. SatDump is only detected as an installed tool at this stage; decoder execution and payload-specific profiles remain future work.
+![ORBIT receive and decode pipeline](images/receiver-pipeline.svg)
 
-Only one capture may run at a time. The current API is intended for localhost use and is not an authenticated multi-user service.
+The SDR layer discovers optional SoapySDR and RTL-SDR tools. Manual capture supports the simulator and RTL-SDR. The autonomous receiver is stricter: it requires an enabled receiver profile, a detected RTL-SDR device, and the real rtl_sdr executable. It has no simulated-radio fallback.
 
-## Storage
+The current automatic receiver applies a Doppler correction calculated from orbital range rate at acquisition, records one bounded real .cu8 segment, associates it with the observation, and dispatches a curated SatDump profile for supported NOAA APT / Meteor LRPT signal metadata. The recording cap is 256 MiB. Continuous retuning, multi-segment full-pass capture, and restart recovery are not yet implemented.
 
-- Orbital catalogue cache: local JSON under `ORBIT_DATA_DIR`.
-- Observation sessions: SQLite file `observations.sqlite3` under `ORBIT_DATA_DIR`.
-- No remote database or telemetry upload is configured by default.
+Synthetic I/Q is labelled as simulated and is never passed off as an RF recording. SatDump output discovery is constrained to supported files inside the job output directory. A successful decoder process does not establish scientific validity of its products.
 
-## Coordinate conventions
+## Storage and provenance
+
+- Orbital catalogue: local JSON cache under ORBIT_DATA_DIR.
+- Observation sessions and asset links: SQLite database observations.sqlite3.
+- SDR recordings: ORBIT_DATA_DIR/captures/.
+- SatDump jobs and outputs: ORBIT_DATA_DIR/satdump/.
+- Large recordings and products are linked to sessions, not copied into the database.
+- Removing an asset association does not delete its source file.
+
+## Coordinate and time conventions
 
 - Latitude: decimal degrees, north positive.
 - Longitude: decimal degrees, east positive.
 - Elevation: metres above mean sea level.
-- Azimuth: degrees clockwise from true north, range 0–360.
-- Elevation: degrees above the local horizon, range -90–90.
+- Azimuth: degrees clockwise from true north, 0–360.
+- Elevation: degrees above the local horizon.
+- Internal timestamps: timezone-aware UTC; dashboard display may use browser-local time.
 
-Magnetic compass headings must not be used as true-north references without correcting for local magnetic declination.
+Magnetic compass headings must not be treated as true-north references without applying local magnetic declination.
 
-## Planned hardware abstraction
+## Mount simulator and physical boundary
 
-A future `MountController` interface will expose status, target, movement request, stop, and calibration operations. The simulator is developed first. Physical implementations must enforce limits locally on the controller, not only in the PC application.
+The software simulator models azimuth/elevation movement, shortest-path azimuth slews, independent axis rates, configurable elevation soft limits, target validation, stop, and a latched emergency stop. It can follow topocentric satellite positions while visibility and configured limits remain valid.
 
-## Time
+The simulator does not connect to GPIO, serial, USB motor controllers, encoders, or a physical antenna. Physical mount hardware is not implemented.
 
-All internal timestamps are timezone-aware UTC. The dashboard may display local time, but stored events remain UTC with explicit offsets when serialized.
-
-
-## Autonomous receive-mission planning
-
-The autonomy planner combines cached orbital elements, an operator-curated signal catalogue keyed by NORAD ID, and a station equipment profile. The profile expresses antenna and receiver frequency ranges plus supported modulation and polarization. A candidate is eligible only when at least one declared satellite signal matches every configured constraint. Missing signal metadata is treated as incompatible.
-
-The planner predicts passes with Skyfield, computes culmination pointing, ranks eligible opportunities, and can create deduplicated observation sessions. Autonomy is opt-in. The opt-in background scheduler checks every five minutes, refreshes CelesTrak data after six hours, and refuses autonomous scheduling when the orbital cache is older than 24 hours. Automatic SDR capture and unattended physical mount tracking remain later milestones. No transmit path is present.
-
-
-## Scheduled-pass tracking controller
-
-A one-second controller loop observes planned mission windows. It starts the software mount tracker only when autonomy is enabled, the station coordinates and equipment profile are configured, the orbital cache is fresh, a scheduled satellite exists, and at least one verified signal matches the station's antenna and receiver. It stops at the end of the window or when visibility, catalogue freshness, or safety conditions fail. Manual movement, manual tracking, stop, and emergency stop override autonomous control. The controller reports simulation state only; it does not start SDR capture or control physical hardware.
-
+A future physical controller must enforce hard limits, watchdog behaviour, emergency stop, and safe boot state locally—not solely in the PC application. See [SAFETY.md](SAFETY.md).
 
 ## Radio metadata sources
 
-The signal catalogue merges operator-maintained overrides with active, confirmed downlink records from the public SatNOGS DB REST API. ORBIT stores source identifiers, refresh timestamps, and CC BY-SA 4.0 attribution. Only downlink frequencies are imported; uplink fields are deliberately ignored. SatNOGS is community-maintained, so its entries are advisory and may be incomplete or inaccurate. The equipment compatibility filter is not a guarantee that a signal is receivable or decodable.
+The signal catalogue combines operator-maintained overrides with active, confirmed downlink records from the public SatNOGS DB REST API. ORBIT retains source identifiers, refresh timestamps, and CC BY-SA 4.0 attribution. Uplink fields are deliberately ignored. Community records can be incomplete or inaccurate; compatibility is a planning filter, not a guarantee of reception or decoding.
+
+## Security and operating model
+
+The API is designed for local use and is not an authenticated multi-user service. Do not expose it publicly without authentication and a security review. Radio reception and decoding remain subject to applicable law, privacy, licensing, and service restrictions. No transmission workflow is provided.
