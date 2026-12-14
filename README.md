@@ -4,7 +4,7 @@
 
 ORBIT is a staged engineering project that starts as a software-only satellite tracking workstation and can grow into a physical ground station. It is designed to reuse existing computers and antennas where practical, keep hardware optional, and make every capability explicit about its data source and limitations.
 
-> **Current status: Phase 1.1.** ORBIT now includes public orbital catalogue ingestion, Skyfield pass prediction, a local API, searchable catalogue, current satellite subpoint calculations, and an interactive 3D Earth dashboard. It does not yet control motors or receive satellite signals.
+> **Current status: Phase 2.** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a local API, searchable catalogue, current satellite subpoint calculations, an interactive 3D Earth dashboard, and a local observatory log backed by SQLite. It does not yet control motors or receive satellite signals.
 
 ## Project goals
 
@@ -12,7 +12,9 @@ ORBIT is a staged engineering project that starts as a software-only satellite t
 - Visualise current satellite positions on an interactive 3D Earth.
 - Search satellite records by name, NORAD catalogue number, or international designator.
 - Predict visible passes for a configured ground station.
-- Provide a local dashboard and documented API.
+- Schedule observation sessions and maintain a searchable local history.
+- Record observation status, notes, actual times, and orbital-data provenance.
+- Export the observatory log as CSV or JSON.
 - Keep orbital calculations, UI, storage, and hardware drivers modular.
 - Add receive-only SDR workflows and image decoding in later phases.
 - Add a simulated hardware interface before connecting real motors.
@@ -33,7 +35,7 @@ ORBIT is a staged engineering project that starts as a software-only satellite t
 | 0 | Requirements, architecture, safety model | Foundation |
 | 1 | Local catalogue, pass prediction, API, dashboard | Complete foundation |
 | 1.1 | Search, current positions, interactive 3D globe | Implemented; validation ongoing |
-| 2 | Observation planner, local database, event history | Planned |
+| 2 | SQLite observation planner, session history, notes, CSV/JSON export | Implemented; pass-to-session automation planned |
 | 3 | SDR integration and receive-only signal workflows | Planned |
 | 4 | Hardware abstraction and simulated azimuth/elevation mount | Planned |
 | 5 | Physical mount, encoders, limit switches, emergency stop | Planned |
@@ -67,7 +69,13 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 - `GET /api/positions?limit=150` — calculate current sub-satellite points from cached OMM records.
 - `POST /api/catalogue/refresh` — retrieve a public CelesTrak catalogue.
 - `GET /api/passes?norad_id=25544&hours=24` — predict passes for a satellite.
+- `GET /api/observations?status=planned&limit=200` — list observation sessions.
+- `POST /api/observations` — schedule an observation session.
+- `PATCH /api/observations/{id}` — update status, notes, or actual observation times.
+- `GET /api/observations/export?format=csv` — export sessions as CSV (also supports `json`).
 - `GET /api/docs` — interactive OpenAPI documentation.
+
+Observation times must include a timezone; the dashboard converts browser-local times to UTC before saving. Session data is stored in `ORBIT_DATA_DIR/observations.sqlite3` (default: `./data/observations.sqlite3`). It is not uploaded to a cloud service.
 
 Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, position and pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible. Current positions are calculated snapshots, not continuous live telemetry.
 
@@ -79,6 +87,7 @@ See [.env.example](.env.example). ORBIT deliberately does not guess the station 
 - `ORBIT_LATITUDE`
 - `ORBIT_LONGITUDE`
 - `ORBIT_ELEVATION_M`
+- `ORBIT_DATA_DIR` (optional; defaults to `./data`)
 
 ## Development
 
