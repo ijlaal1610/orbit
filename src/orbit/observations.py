@@ -68,6 +68,20 @@ def initialise_database(data_dir: Path) -> None:
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_observations_start ON observations(scheduled_start)"
         )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS observation_assets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                observation_id INTEGER NOT NULL REFERENCES observations(id) ON DELETE CASCADE,
+                asset_type TEXT NOT NULL CHECK (asset_type IN ('capture', 'satdump_job', 'product')),
+                asset_id TEXT NOT NULL,
+                relative_path TEXT,
+                created_at TEXT NOT NULL,
+                UNIQUE (observation_id, asset_type, asset_id, relative_path)
+            )"""
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_observation_assets_observation ON observation_assets(observation_id)"
+        )
 
 
 def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
