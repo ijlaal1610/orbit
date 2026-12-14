@@ -15,9 +15,10 @@ from orbit.tracking import SatelliteTracker, satellite_pointing
 class AutonomousMissionController:
     """Tracks only scheduled, compatible missions using the simulator."""
 
-    def __init__(self, tracker: SatelliteTracker, data_dir: Path):
+    def __init__(self, tracker: SatelliteTracker, data_dir: Path, receiver_automation: Any | None = None):
         self.tracker = tracker
         self.data_dir = data_dir
+        self.receiver_automation = receiver_automation
         self._lock = threading.RLock()
         self._active_observation_id: int | None = None
         self._manual_override = False
@@ -33,8 +34,13 @@ class AutonomousMissionController:
             if self._active_observation_id is not None:
                 self.tracker.stop("Autonomous tracking paused by manual operator override.")
                 self._active_observation_id = None
+            if self.receiver_automation:
+                receiver_state = self.receiver_automation.status().get("state")
+                if receiver_state in {"queued", "capturing"}:
+                    self.receiver_automation.stop("Receiver capture stopped by manual operator override.")
             self._status = {"state": "manual_override", "active_observation_id": None,
                 "hardware_connected": False,
+                "receiver": self.receiver_automation.status() if self.receiver_automation else {"state": "disabled"},
                 "message": "Manual control has priority; autonomous tracking is paused for the current pass."}
 
     def tick(self, latitude: float | None, longitude: float | None,
@@ -108,6 +114,13 @@ class AutonomousMissionController:
                 self._active_observation_id = mission["id"] if result.get("active") else None
             else:
                 result = self.tracker.update(latitude, longitude, elevation_m)
+            receiver_status = {"state": "disabled", "message": "Automatic receiver capture is not configured."}
+            if self.receiver_automation:
+                pass_end = datetime.fromisoformat(mission["scheduled_end"].replace("Z", "+00:00"))
+                receiver_status = self.receiver_automation.tick(
+                    mission, compatible[0], str(mission.get("satellite_name") or record.get("OBJECT_NAME", "Unknown")),
+                    pass_end, now=current,
+                )
             self._status = {
                 "state": "tracking" if result.get("active") else "waiting_for_visibility",
                 "active_observation_id": mission["id"],
@@ -116,8 +129,9 @@ class AutonomousMissionController:
                 "pointing": result.get("pointing", pointing),
                 "mount": result.get("mount"),
                 "hardware_connected": False,
-                "reception": "not_started_no_receiver_automation",
-                "message": "Autonomous simulated mount tracking is active; RF capture is not automated.",
+                "receiver": receiver_status,
+                "reception": receiver_status.get("state", "disabled"),
+                "message": "Autonomous simulated mount tracking is active. Receiver state is reported separately.",
             }
             return self._status
 
@@ -125,9 +139,12 @@ class AutonomousMissionController:
         if self._active_observation_id is not None:
             self.tracker.stop(reason)
         self._active_observation_id = None
+        receiver_status = self.receiver_automation.status() if self.receiver_automation else {"state": "disabled"}
+        if self.receiver_automation and receiver_status.get("state") in {"queued", "capturing"}:
+            receiver_status = self.receiver_automation.stop(reason)
         if not self._manual_override:
             self._status = {"state": "idle", "active_observation_id": None,
-                "hardware_connected": False, "message": reason}
+                "hardware_connected": False, "receiver": receiver_status, "message": reason}
 
     def status(self) -> dict:
         with self._lock:
