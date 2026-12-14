@@ -98,3 +98,4 @@
 - Cellular-network replacement.
 - Unlicensed high-power radio operation.
 - Guaranteed reception of every satellite.
+\n\n## Phase 6 incremental progress — segmented receiver foundation\n- [x] Add deterministic, timezone-aware pass segment planning bounded by the configured duration and 256 MiB capture cap.\n- [x] Add unit tests for segment ordering, contiguous boundaries, UTC normalization and invalid configuration.\n- [ ] Integrate segment plans into autonomous capture execution and durable recovery.\n- [ ] Add per-segment Doppler retuning and decoder queue coordination.\n

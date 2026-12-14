@@ -108,3 +108,4 @@ Use this as the project-wide acceptance checklist. Checkboxes describe required 
 ## Completion rule
 
 ORBIT is not complete merely because all software checkboxes are checked. A hardware-enabled release additionally requires real SDR reception, decoder validation, and a separately commissioned physical mount with hardwired safety systems. Keep receive-only scope unless separately reviewed and authorized.
+\n\n## Incremental completion record — segment planning\n\n- [x] Implement deterministic pass segmentation bounded by capture duration and byte size.\n- [x] Validate timezone-aware pass windows and receiver limits.\n- [x] Unit-test contiguous segment boundaries, final short segments, UTC normalization and invalid input.\n- [ ] Connect planned segments to real capture execution, persistent manifests, Doppler retuning and queued decoding.\n

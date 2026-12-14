@@ -120,3 +120,4 @@ This is the next major engineering milestone.
 - Decryption or access to protected communications.
 - Claims of universal satellite compatibility.
 - Guaranteed reception under all weather/obstruction conditions.
+\n\n### Priority 1 progress — deterministic segment planning\n\n- [x] Add a reusable, timezone-aware segment planner that splits a pass into ordered, contiguous windows bounded by both configured duration and the 256 MiB I/Q file cap.\n- [x] Validate invalid time windows, sample rates, byte limits and excessive segment counts.\n- [x] Mark planned segments as partial when a pass requires multiple files and identify retune boundaries.\n- [ ] Integrate the plan with the autonomous receiver execution state machine, durable segment manifest and decoder queue.\n\nThe planner is implemented and unit-tested. It does not yet perform sequential hardware captures or guarantee gap-free reception; retune downtime must be measured by the execution layer.\n
