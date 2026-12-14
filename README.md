@@ -4,7 +4,7 @@
 
 ORBIT is a staged engineering project that starts as a software-only satellite tracking workstation and can grow into a physical ground station. It is designed to reuse existing computers and antennas where practical, keep hardware optional, and make every capability explicit about its data source and limitations.
 
-> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, and a simulator. Payload-specific decoding and motor control are not implemented.
+> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, a synthetic signal simulator, and FFT spectrum/waterfall analysis. Payload-specific decoding and motor control are not implemented.
 
 ## Project goals
 
