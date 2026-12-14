@@ -10,9 +10,12 @@ def test_capture_config_limits_frequency_and_size():
     with pytest.raises(SDRException):
         _validate_config({"frequency_hz": 0})
     with pytest.raises(SDRException):
-        _validate_config({"duration_seconds": 61})
+        _validate_config({"duration_seconds": 901})
     with pytest.raises(SDRException):
         _validate_config({"sample_rate": 2_400_000, "duration_seconds": 60})
+    assert _validate_config({"duration_seconds": 480, "sample_rate": 250_000})["estimated_bytes"] == 240_000_000
+    with pytest.raises(SDRException):
+        _validate_config({"frequency_correction_ppm": 101})
 
 
 def test_simulated_capture_is_labelled_and_saved(tmp_path):

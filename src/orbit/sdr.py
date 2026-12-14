@@ -22,7 +22,7 @@ MIN_FREQUENCY_HZ = 1_000_000
 MAX_FREQUENCY_HZ = 6_000_000_000
 MIN_SAMPLE_RATE = 250_000
 MAX_SAMPLE_RATE = 2_400_000
-MAX_DURATION_SECONDS = 60
+MAX_DURATION_SECONDS = 900
 MAX_CAPTURE_BYTES = 256 * 1024 * 1024
 
 
@@ -53,6 +53,9 @@ def _validate_config(payload: dict[str, Any]) -> dict[str, Any]:
     estimated_bytes = int(sample_rate * duration * 2)
     if estimated_bytes > MAX_CAPTURE_BYTES:
         raise SDRException("Capture exceeds the 256 MiB safety limit; reduce rate or duration")
+    ppm = payload.get("frequency_correction_ppm", 0)
+    if isinstance(ppm, bool) or not isinstance(ppm, int) or not -100 <= ppm <= 100:
+        raise SDRException("frequency_correction_ppm must be an integer between -100 and 100")
     gain = payload.get("gain_db")
     if gain is not None:
         try:
@@ -67,6 +70,7 @@ def _validate_config(payload: dict[str, Any]) -> dict[str, Any]:
         "sample_rate": sample_rate,
         "duration_seconds": duration,
         "gain_db": gain,
+        "frequency_correction_ppm": ppm,
         "estimated_bytes": estimated_bytes,
     }
 
@@ -208,6 +212,8 @@ class CaptureManager:
                 ]
                 if job["gain_db"] is not None:
                     command.extend(["-g", str(job["gain_db"])])
+                if job["frequency_correction_ppm"]:
+                    command.extend(["-p", str(job["frequency_correction_ppm"])])
                 command.append(str(iq_path))
                 process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 with self._lock:

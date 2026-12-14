@@ -428,3 +428,51 @@ def load_autonomy_status(data_dir: Path) -> dict[str, Any]:
         "state": "not_started", "created_count": 0, "duplicate_count": 0,
         "eligible_count": 0, "message": "The background scheduler has not completed a cycle yet.",
     })
+
+
+
+def load_receiver_profile(data_dir: Path) -> dict[str, Any]:
+    return _read_json(data_dir / "receiver_profile.json", {
+        "configured": False, "enabled": False, "backend": "rtl_sdr",
+        "sample_rate": 250000, "gain_db": None,
+        "frequency_correction_ppm": 0, "maximum_duration_seconds": 480,
+        "receive_only": True,
+    })
+
+
+def save_receiver_profile(data_dir: Path, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise AutonomyError("Receiver profile must be a JSON object")
+    backend = str(payload.get("backend", "rtl_sdr"))
+    if backend != "rtl_sdr":
+        raise AutonomyError("Autonomous capture currently supports only the real RTL-SDR backend")
+    sample_rate = payload.get("sample_rate", 250000)
+    if isinstance(sample_rate, bool) or sample_rate not in {250000, 1024000, 2048000}:
+        raise AutonomyError("sample_rate must be 250000, 1024000, or 2048000 samples/second")
+    duration = payload.get("maximum_duration_seconds", 480)
+    if isinstance(duration, bool) or not isinstance(duration, int) or not 10 <= duration <= 900:
+        raise AutonomyError("maximum_duration_seconds must be an integer between 10 and 900")
+    gain = payload.get("gain_db")
+    if gain is not None:
+        if isinstance(gain, bool) or not isinstance(gain, (int, float)) or not math.isfinite(gain) or not 0 <= gain <= 50:
+            raise AutonomyError("gain_db must be between 0 and 50, or null for automatic gain")
+        gain = float(gain)
+    ppm = payload.get("frequency_correction_ppm", 0)
+    if isinstance(ppm, bool) or not isinstance(ppm, int) or not -100 <= ppm <= 100:
+        raise AutonomyError("frequency_correction_ppm must be an integer between -100 and 100")
+    enabled = payload.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise AutonomyError("enabled must be a boolean")
+    result = {
+        "configured": True, "enabled": enabled, "backend": backend,
+        "sample_rate": int(sample_rate), "gain_db": gain,
+        "frequency_correction_ppm": ppm,
+        "maximum_duration_seconds": duration, "receive_only": True,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    data_dir.mkdir(parents=True, exist_ok=True)
+    target = data_dir / "receiver_profile.json"
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    temporary.replace(target)
+    return result
