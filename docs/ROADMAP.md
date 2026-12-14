@@ -77,7 +77,7 @@
 - [x] Verify orbital catalogue freshness, station coordinates, equipment profile, and signal compatibility before simulated tracking.\n- [ ] Verify physical mount, weather, and power before a real pass.
 - [ ] Abort safely on faults or unsafe weather.
 - [x] Preserve orbital epoch and CelesTrak provenance in scheduled sessions.\n- [x] Import active confirmed satellite downlinks from SatNOGS DB with source and licence attribution.\n- [x] Run unattended catalogue refresh and compatible mission scheduling with stale-data gates.\n- [x] Automatically track scheduled compatible passes on the software mount simulator.
-- [ ] Record detailed autonomous selection/rejection decision logs.\n- [ ] Automatically configure receiver, capture pass data, and associate recordings with missions.\n- [ ] Automatically select decoder profiles and process supported captures.
+- [ ] Record detailed autonomous selection/rejection decision logs.\n- [x] Add opt-in RTL-SDR receiver profile and hardware-detection interlocks.\n- [x] Automatically tune a compatible downlink and record one bounded real-I/Q pass segment.\n- [x] Link automatic captures and decoder jobs to their scheduled observation.\n- [x] Automatically select curated NOAA APT / Meteor LRPT decoder profiles for supported signal metadata.\n- [ ] Support multi-segment full-pass capture and recovery after server restarts.\n- [x] Automatically select decoder profiles and process supported real captures.\n- [ ] Add Doppler-aware frequency retuning during long passes.
 - [x] Provide manual override and emergency-stop priority in the simulator.\n- [ ] Commission physical manual override and hardwired emergency stop.
 
 ## Non-goals unless separately authorized and designed

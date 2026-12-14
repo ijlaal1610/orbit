@@ -10,6 +10,7 @@ from orbit.autonomy import load_equipment_profile, load_signal_catalogue, compat
 from orbit.catalogue import catalogue_is_fresh
 from orbit.observations import list_observations
 from orbit.tracking import SatelliteTracker, satellite_pointing
+from orbit.receiver import resolve_decoder_profile
 
 
 class AutonomousMissionController:
@@ -117,9 +118,14 @@ class AutonomousMissionController:
             receiver_status = {"state": "disabled", "message": "Automatic receiver capture is not configured."}
             if self.receiver_automation:
                 pass_end = datetime.fromisoformat(mission["scheduled_end"].replace("Z", "+00:00"))
+                satellite_name = str(mission.get("satellite_name") or record.get("OBJECT_NAME", "Unknown"))
+                receiver_signal = next(
+                    (signal for signal in compatible
+                     if resolve_decoder_profile(satellite_name, norad, signal)[0]),
+                    compatible[0],
+                )
                 receiver_status = self.receiver_automation.tick(
-                    mission, compatible[0], str(mission.get("satellite_name") or record.get("OBJECT_NAME", "Unknown")),
-                    pass_end, now=current,
+                    mission, receiver_signal, satellite_name, pass_end, now=current,
                 )
             self._status = {
                 "state": "tracking" if result.get("active") else "waiting_for_visibility",

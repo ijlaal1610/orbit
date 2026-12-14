@@ -41,7 +41,7 @@ def test_controller_tracks_only_compatible_scheduled_mission(tmp_path, monkeypat
         [{"OBJECT_NAME": "TestSat", "NORAD_CAT_ID": 12345}], now=now)
     assert result["state"] == "tracking"
     assert result["hardware_connected"] is False
-    assert result["reception"] == "not_started_no_receiver_automation"
+    assert result["reception"] == "disabled"
     manager.set_manual_override()
     assert manager.status()["state"] == "manual_override"
     assert mount.status()["state"] == "stopped"
