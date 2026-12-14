@@ -54,3 +54,24 @@ def test_tracker_moves_only_simulated_mount(monkeypatch):
     assert result["satellite"]["norad_id"] == "25544"
     assert result["mount"]["hardware_connected"] is False
     assert result["mount"]["target"] == {"azimuth_deg": 120.0, "elevation_deg": 35.0}
+
+
+
+def test_tracker_does_not_restart_mount_slew_for_unchanged_pointing(monkeypatch):
+    from orbit import tracking
+    monkeypatch.setattr(tracking, "satellite_pointing", lambda *args: {
+        "azimuth_deg": 120.0, "elevation_deg": 35.0, "range_km": 1200.0})
+    mount = MountSimulator()
+    calls = []
+    original_move = mount.move
+
+    def counted_move(azimuth, elevation):
+        calls.append((azimuth, elevation))
+        return original_move(azimuth, elevation)
+
+    monkeypatch.setattr(mount, "move", counted_move)
+    tracker = SatelliteTracker(mount)
+    tracker.start(ISS_OMM, 28.6, 77.2, 200)
+    tracker.update(28.6, 77.2, 200)
+    tracker.update(28.6, 77.2, 200)
+    assert len(calls) == 1
