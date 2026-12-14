@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, stationary-antenna]
   pull_request:
     branches: [main]
 
