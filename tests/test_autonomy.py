@@ -79,3 +79,19 @@ def test_evaluation_rejects_satellite_without_signal_metadata(monkeypatch):
         28.6, 77.2, 200, profile_dict(), {"satellites": {}})
     assert result["eligible_count"] == 0
     assert result["rejected_count"] == 1
+
+
+
+def test_signal_catalogue_requires_verification_source(tmp_path):
+    with pytest.raises(AutonomyError, match="verification source"):
+        save_signal_catalogue(tmp_path, {"satellites": {"25544": [
+            {"frequency_hz": 145800000, "modulation": "FM", "polarization": "RHCP"}
+        ]}})
+
+
+def test_signal_catalogue_persists_verified_signal(tmp_path):
+    saved = save_signal_catalogue(tmp_path, {"satellites": {"25544": [
+        {"frequency_hz": 145800000, "modulation": "FM", "polarization": "RHCP",
+         "source": "operator verified datasheet"}
+    ]}})
+    assert saved["satellites"]["25544"][0]["source"] == "operator verified datasheet"

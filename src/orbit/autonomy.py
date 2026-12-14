@@ -120,6 +120,9 @@ def save_signal_catalogue(data_dir: Path, payload: dict[str, Any]) -> dict[str, 
                 raise AutonomyError("Each signal requires a modulation label")
             if len(polarization) > 40:
                 raise AutonomyError("Polarization must be at most 40 characters")
+            source = str(signal.get("source", "")).strip()
+            if not source:
+                raise AutonomyError("Each signal requires a verification source")
             clean_signals.append({
                 "frequency_hz": float(frequency), "modulation": modulation,
                 "polarization": polarization or "UNSPECIFIED",
