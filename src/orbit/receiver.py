@@ -105,11 +105,13 @@ class ReceiverAutomation:
             equipment = load_equipment_profile(self.data_dir)
 
             if not profile.get("enabled") or not profile.get("configured"):
-                if self._segment_runner and self._segment_runner.observation_id is not None:
+                was_active = bool(self._segment_runner and self._segment_runner.observation_id is not None)
+                if was_active:
                     self._segment_runner.stop("receiver_disabled")
                 self._status = {
-                    "state": "disabled",
-                    "message": "Automatic SDR capture is disabled or not configured.",
+                    "state": "stopped" if was_active else "disabled",
+                    "message": "Automatic SDR capture was stopped because the receiver is disabled." if was_active
+                               else "Automatic SDR capture is disabled or not configured.",
                     "hardware_connected": False,
                     "decoder_worker": self._decoder_worker.status(),
                 }
@@ -129,6 +131,12 @@ class ReceiverAutomation:
                 self._status.update({"decoder_worker": decode})
                 if decode.get("state") == "processing":
                     self._status["state"] = "decoding"
+                elif decode.get("state") == "completed":
+                    self._status["state"] = "decoded"
+                    self._status["message"] = "All captured segments have completed decoding."
+                elif decode.get("state") == "failed":
+                    self._status["state"] = "decode_failed"
+                    self._status["message"] = decode.get("message", "Segment decoding failed.")
                 self._save_status()
                 return dict(self._status)
 
@@ -187,6 +195,10 @@ class ReceiverAutomation:
             worker_state = decode_state.get("state")
             if worker_state == "processing":
                 state = "decoding"
+            elif worker_state == "completed":
+                state = "decoded"
+            elif worker_state == "failed":
+                state = "decode_failed"
             elif segment_state.get("state") == "capturing":
                 state = "capturing"
             elif segment_state.get("state") == "complete":
