@@ -34,6 +34,7 @@ from orbit.observations import (
 )
 from orbit.passes import predict_passes, satellite_positions
 from orbit.tracking import SatelliteTracker
+from orbit.controller import AutonomousMissionController
 from orbit.sdr import CaptureManager, SDRException, discover_devices
 from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles
 from orbit.satdump_products import list_products, resolve_image_product
@@ -41,6 +42,7 @@ from orbit.satdump_products import list_products, resolve_image_product
 settings = Settings.from_env()
 mount_simulator = MountSimulator.from_env()
 satellite_tracker = SatelliteTracker(mount_simulator)
+autonomous_controller = AutonomousMissionController(satellite_tracker, settings.data_dir)
 app = FastAPI(
     title="ORBIT Ground Station API",
     description="Receive-first satellite tracking and observation planning platform.",
@@ -57,6 +59,7 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 _autonomy_shutdown = threading.Event()
 _autonomy_thread: threading.Thread | None = None
+_tracking_thread: threading.Thread | None = None
 
 
 def _autonomy_worker() -> None:
@@ -97,6 +100,19 @@ def _autonomy_worker() -> None:
         _autonomy_shutdown.wait(interval)
 
 
+
+
+def _tracking_worker() -> None:
+    while not _autonomy_shutdown.is_set():
+        try:
+            catalogue = load_catalogue(settings.data_dir)
+            autonomous_controller.tick(settings.latitude, settings.longitude,
+                settings.elevation_m, catalogue.get("satellites", []))
+        except Exception:
+            pass
+        _autonomy_shutdown.wait(1.0)
+
+
 @app.on_event("startup")
 def startup() -> None:
     global _autonomy_thread
@@ -105,6 +121,10 @@ def startup() -> None:
     if _autonomy_thread is None or not _autonomy_thread.is_alive():
         _autonomy_thread = threading.Thread(target=_autonomy_worker, name="orbit-autonomy", daemon=True)
         _autonomy_thread.start()
+    global _tracking_thread
+    if _tracking_thread is None or not _tracking_thread.is_alive():
+        _tracking_thread = threading.Thread(target=_tracking_worker, name="orbit-tracking", daemon=True)
+        _tracking_thread.start()
 
 
 @app.on_event("shutdown")
@@ -112,6 +132,8 @@ def shutdown() -> None:
     _autonomy_shutdown.set()
     if _autonomy_thread and _autonomy_thread.is_alive():
         _autonomy_thread.join(timeout=2)
+    if _tracking_thread and _tracking_thread.is_alive():
+        _tracking_thread.join(timeout=2)
 
 
 @app.get("/", include_in_schema=False)
@@ -566,6 +588,7 @@ def autonomy_schedule() -> dict:
 
 @app.post("/api/mount/track")
 def mount_track(payload: dict) -> dict:
+    autonomous_controller.set_manual_override()
     if not settings.station_configured:
         raise HTTPException(status_code=409, detail="Configure station coordinates before satellite tracking.")
     norad_id = str(payload.get("norad_id", "")).strip()
@@ -591,6 +614,7 @@ def mount_tracking_status() -> dict:
 
 @app.post("/api/mount/tracking/stop")
 def mount_tracking_stop() -> dict:
+    autonomous_controller.set_manual_override()
     return satellite_tracker.stop()
 
 
@@ -601,6 +625,7 @@ def mount_status() -> dict:
 
 @app.post("/api/mount/move")
 def mount_move(payload: dict) -> dict:
+    autonomous_controller.set_manual_override()
     try:
         return mount_simulator.move(payload.get("azimuth_deg"), payload.get("elevation_deg"))
     except MountSafetyError as exc:
@@ -609,11 +634,13 @@ def mount_move(payload: dict) -> dict:
 
 @app.post("/api/mount/stop")
 def mount_stop() -> dict:
+    autonomous_controller.set_manual_override()
     return mount_simulator.stop()
 
 
 @app.post("/api/mount/emergency-stop")
 def mount_emergency_stop() -> dict:
+    autonomous_controller.set_manual_override()
     return mount_simulator.stop(emergency=True)
 
 
