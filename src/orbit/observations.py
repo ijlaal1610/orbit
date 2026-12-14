@@ -17,7 +17,7 @@ def _utc_now() -> str:
 def _normalise_time(value: str, field: str) -> str:
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except (TypeError, ValueError) as exc:
+    except (AttributeError, TypeError, ValueError) as exc:
         raise ValueError(f"{field} must be a valid ISO-8601 datetime") from exc
     if parsed.tzinfo is None:
         raise ValueError(f"{field} must include a timezone (use UTC, Z, or an offset)")
@@ -140,7 +140,7 @@ def update_observation(data_dir: Path, observation_id: int, payload: dict[str, A
     if not changes:
         raise ValueError("Provide at least one supported field: status, notes, observed_start, observed_end")
     if "status" in changes and changes["status"] not in {"planned", "observing", "completed", "skipped"}:
-        raise ValueError("Invalid observation status")
+        raise ValueError("Invalid status")
     if "notes" in changes:
         changes["notes"] = str(changes["notes"])
         if len(changes["notes"]) > 10000:
