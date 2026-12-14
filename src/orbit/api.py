@@ -208,6 +208,7 @@ def observation_asset_link(observation_id: int, payload: dict) -> dict:
     if not re.fullmatch(r"[a-f0-9]{12}", asset_id):
         raise HTTPException(status_code=422, detail="asset_id must be a 12-character hexadecimal identifier")
     try:
+        source_capture_id = None
         if asset_type == "capture":
             capture = sdr_manager.get(asset_id)
             if capture.get("status") not in {"completed", "stopped"}:
@@ -222,6 +223,12 @@ def observation_asset_link(observation_id: int, payload: dict) -> dict:
                     item["relative_path"] == relative_path for item in products
                 ):
                     raise HTTPException(status_code=404, detail="SatDump product not found")
+            source_capture_id = str(job.get("capture_id", ""))
+            if not re.fullmatch(r"[a-f0-9]{12}", source_capture_id):
+                raise HTTPException(status_code=409, detail="SatDump job has no valid source capture reference")
+            source_capture = sdr_manager.get(source_capture_id)
+            if source_capture.get("status") not in {"completed", "stopped"}:
+                raise HTTPException(status_code=409, detail="Source capture is not finished")
         else:
             raise ValueError("asset_type must be capture, satdump_job, or product")
         record = link_observation_asset(
@@ -239,16 +246,7 @@ def observation_asset_link(observation_id: int, payload: dict) -> dict:
         # Preserve the full provenance chain: decoded output -> SatDump job -> source capture.
         if asset_type == "product":
             link_observation_asset(settings.data_dir, observation_id, "satdump_job", asset_id)
-        capture_id = str(job.get("capture_id", ""))
-        if not re.fullmatch(r"[a-f0-9]{12}", capture_id):
-            raise HTTPException(status_code=409, detail="SatDump job has no valid source capture reference")
-        try:
-            source_capture = sdr_manager.get(capture_id)
-        except KeyError as exc:
-            raise HTTPException(status_code=409, detail="Source capture metadata is unavailable") from exc
-        if source_capture.get("status") not in {"completed", "stopped"}:
-            raise HTTPException(status_code=409, detail="Source capture is not finished")
-        link_observation_asset(settings.data_dir, observation_id, "capture", capture_id)
+        link_observation_asset(settings.data_dir, observation_id, "capture", source_capture_id)
     return {"asset": record}
 
 
