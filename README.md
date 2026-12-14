@@ -4,7 +4,7 @@
 
 ORBIT is a staged engineering project that starts as a software-only satellite tracking workstation and can grow into a physical ground station. It is designed to reuse existing computers and antennas where practical, keep hardware optional, and make every capability explicit about its data source and limitations.
 
-> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, a synthetic signal simulator, and FFT spectrum/waterfall analysis. SatDump offline processing for real RTL-SDR recordings is integrated, with initial NOAA APT and Meteor-M LRPT decoder profiles. Product ingestion and pipeline-specific parameter entry remain planned. Motor control is not implemented.
+> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, a synthetic signal simulator, and FFT spectrum/waterfall analysis. SatDump offline processing for real RTL-SDR recordings is integrated, with initial NOAA APT and Meteor-M LRPT decoder profiles and validated profile-specific options. Product ingestion remains planned. Motor control is not implemented.
 
 ## Project goals
 
@@ -81,7 +81,8 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 - `GET /api/sdr/captures/{id}` — inspect capture status.
 - `POST /api/sdr/captures/{id}/stop` — stop an active capture.
 - `GET /api/sdr/captures/{id}/spectrum` — calculate FFT spectrum and waterfall bins from a recording.
-- `GET /api/sdr/captures/{id}/download` — download raw IQ bytes.\n- `GET /api/satdump` — check SatDump availability and version.\n- `POST /api/satdump/jobs` — process a real RTL-SDR recording with a SatDump pipeline.\n- `GET /api/satdump/jobs` and `GET /api/satdump/jobs/{id}` — inspect decoder jobs.
+- `GET /api/sdr/captures/{id}/download` — download raw IQ bytes.\n- `GET /api/satdump` — check SatDump availability and version.
+- `GET /api/satdump/profiles` — list curated decoder profiles and supported options.\n- `POST /api/satdump/jobs` — process a real RTL-SDR recording with a SatDump pipeline.\n- `GET /api/satdump/jobs` and `GET /api/satdump/jobs/{id}` — inspect decoder jobs.
 - `GET /api/docs` — interactive OpenAPI documentation.
 
 Observation times must include a timezone; the dashboard converts browser-local times to UTC before saving. Session data is stored in `ORBIT_DATA_DIR/observations.sqlite3` (default: `./data/observations.sqlite3`). It is not uploaded to a cloud service.
