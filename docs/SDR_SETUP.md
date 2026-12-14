@@ -87,7 +87,7 @@ Install SatDump separately and ensure the `satdump` executable is available on t
 satdump pipeline <pipeline_id> baseband <capture.cu8> <output-directory> --samplerate <sample-rate> --baseband_format cu8
 ~~~
 
-The integration uses an argument array (not a shell), restricts pipeline identifiers to lowercase letters, numbers, underscores, and hyphens, allows one processing job at a time, and stops waiting after 30 minutes. Job status, return code, stdout/stderr excerpts, and output directory are stored under `ORBIT_DATA_DIR/satdump/`. The output directory is preserved for inspection; ORBIT does not yet parse product files into its own catalogue.
+The integration uses an argument array (not a shell), restricts pipeline identifiers to lowercase letters, numbers, underscores, and hyphens, allows one processing job at a time, and stops waiting after 30 minutes. Job status, return code, stdout/stderr excerpts, and output directory are stored under `ORBIT_DATA_DIR/satdump/`. The output directory is preserved for inspection. After a job finishes, ORBIT discovers supported image products (PNG, JPEG, WebP, BMP, TIFF) and common metadata files (JSON, GeoJSON, CSV, TXT, XML, KML). It records each product's relative path, size, media type, kind, job ID, and source capture ID. Image files are previewed in the dashboard. Product listing is capped at 250 entries and 100 MiB per file; hidden files, unsupported extensions, and symlinks are ignored. Preview requests are constrained to image files within the selected job output directory. A completed SatDump process does not prove that a product is a valid or scientifically usable satellite image.
 
 API endpoints:
 
@@ -95,6 +95,6 @@ API endpoints:
 - `GET /api/satdump/profiles` — curated decoder profile catalogue, including parameter schemas.
 - `GET /api/satdump/jobs` — list processing jobs.
 - `POST /api/satdump/jobs` — start offline processing with `capture_id`, `profile_id`, and optional `parameters`.
-- `GET /api/satdump/jobs/{id}` — inspect a processing job.
+- `GET /api/satdump/jobs/{id}` — inspect a processing job.\n- `GET /api/satdump/jobs/{id}/products` — list supported products for a finished job.\n- `GET /api/satdump/jobs/{id}/products/{path}` — preview a supported image product from that job.
 
 The profile catalogue identifies the SatDump pipeline, satellite family, signal type, broad band, input format, and cautions. It deliberately does not invent exact tuning frequencies or universal sample rates. The dashboard exposes allow-listed parameters for NOAA APT (satellite number, recording timestamp, timestamp alignment, noise reduction, unsynchronised image saving, telemetry wedge cropping, crop threshold, and WAV output) and Meteor LRPT (satellite override, missing-line repair, maximum fill length, and Reed-Solomon checking for the 72k M2-X pipeline). Parameter values are validated against each profile before they are passed as CLI options. Unset fields are left to SatDump's own defaults. Consult the [official SatDump pipeline documentation](https://docs.satdump.org/md_docs_2pages_2Pipelines.html) before choosing a pipeline. Synthetic captures cannot be processed through this workflow, and successful command execution alone does not establish that decoded products are scientifically valid.
