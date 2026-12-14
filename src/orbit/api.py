@@ -20,7 +20,7 @@ from orbit.observations import (
 )
 from orbit.passes import predict_passes, satellite_positions
 from orbit.sdr import CaptureManager, SDRException, discover_devices
-from orbit.satdump import SatDumpException, SatDumpManager
+from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles
 
 settings = Settings.from_env()
 app = FastAPI(
@@ -260,10 +260,16 @@ def satdump_jobs() -> dict:
 @app.post("/api/satdump/jobs", status_code=202)
 def satdump_job_start(payload: dict) -> dict:
     try:
+        profile_id = str(payload.get("profile_id", "")).strip() or None
+        pipeline_id = str(payload.get("pipeline_id", "")).strip()
+        if profile_id:
+            profile = get_satdump_profile(profile_id)
+            pipeline_id = profile["pipeline_id"]
         job = satdump_manager.start(
             sdr_manager,
             str(payload.get("capture_id", "")),
-            str(payload.get("pipeline_id", "")),
+            pipeline_id,
+            profile_id=profile_id,
         )
         return {"job": job}
     except SatDumpException as exc:
@@ -276,3 +282,9 @@ def satdump_job_status(job_id: str) -> dict:
         return {"job": satdump_manager.get(job_id)}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="SatDump job not found") from exc
+
+
+@app.get("/api/satdump/profiles")
+def satdump_profiles() -> dict:
+    profiles = list_satdump_profiles()
+    return {"count": len(profiles), "profiles": profiles}
