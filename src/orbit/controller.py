@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from orbit.autonomy import load_equipment_profile
+from orbit.autonomy import load_equipment_profile, load_signal_catalogue, compatible_signals_for_satellite
 from orbit.catalogue import catalogue_is_fresh
 from orbit.observations import list_observations
 from orbit.tracking import SatelliteTracker, satellite_pointing
@@ -47,6 +47,9 @@ class AutonomousMissionController:
                 self._stop_automatic("Autonomous scheduling is disabled.")
                 self._manual_override = False
                 return self._status
+            if not profile.get("configured"):
+                self._stop_automatic("Antenna and receiver compatibility profile is not configured.")
+                return self._status
             if latitude is None or longitude is None:
                 self._stop_automatic("Station coordinates are not configured.")
                 return self._status
@@ -80,6 +83,10 @@ class AutonomousMissionController:
             record = next((item for item in records if str(item.get("NORAD_CAT_ID")) == norad), None)
             if record is None:
                 self._stop_automatic("Scheduled satellite is missing from the fresh orbital catalogue.")
+                return self._status
+            compatible = compatible_signals_for_satellite(norad, profile, load_signal_catalogue(self.data_dir))
+            if not compatible:
+                self._stop_automatic("Scheduled satellite no longer has a compatible verified receive signal.")
                 return self._status
             pointing = satellite_pointing(record, latitude, longitude, elevation_m, current)
             limits = mount["limits"]

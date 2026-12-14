@@ -145,6 +145,23 @@ def _in_band(frequency: float, bands: list[dict]) -> bool:
     return any(band["min"] <= frequency <= band["max"] for band in bands)
 
 
+def compatible_signals_for_satellite(norad_id: str, profile: dict, signal_catalogue: dict) -> list[dict]:
+    """Return only signals matching every configured receive capability."""
+    matches = []
+    for signal in signal_catalogue.get("satellites", {}).get(str(norad_id), []):
+        frequency = float(signal["frequency_hz"])
+        if not _in_band(frequency, profile.get("antenna_bands_hz", [])):
+            continue
+        if not _in_band(frequency, profile.get("receiver_bands_hz", [])):
+            continue
+        if signal.get("modulation") not in profile.get("modulations", []):
+            continue
+        if signal.get("polarization", "UNSPECIFIED") not in profile.get("polarizations", []):
+            continue
+        matches.append(signal)
+    return matches
+
+
 def evaluate_opportunities(records: list[dict], latitude: float, longitude: float,
                            elevation_m: float, profile: dict, signals: dict,
                            hours: float = 48, now: datetime | None = None) -> dict:

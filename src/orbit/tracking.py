@@ -37,41 +37,45 @@ class SatelliteTracker:
         self.mount = mount
         self.record: dict[str, Any] | None = None
         self.reason: str | None = None
+        self._lock = threading.RLock()
 
     def start(self, record: dict[str, Any], latitude: float, longitude: float,
               elevation_m: float) -> dict:
-        self.record = record
-        self.reason = None
-        return self.update(latitude, longitude, elevation_m)
+        with self._lock:
+            self.record = record
+            self.reason = None
+            return self.update(latitude, longitude, elevation_m)
 
     def update(self, latitude: float, longitude: float, elevation_m: float) -> dict:
-        if self.record is None:
-            return {"active": False, "reason": self.reason}
-        pointing = satellite_pointing(self.record, latitude, longitude, elevation_m)
-        if pointing["elevation_deg"] <= 0:
-            return self.stop("Satellite is below the local horizon; tracking stopped.")
-        status = self.mount.status()
-        limits = status["limits"]
-        if not limits["elevation_min_deg"] <= pointing["elevation_deg"] <= limits["elevation_max_deg"]:
-            return self.stop("Satellite elevation is outside simulator soft limits; tracking stopped.")
-        try:
-            target = status["target"]
-            azimuth_delta = (pointing["azimuth_deg"] - target["azimuth_deg"] + 180.0) % 360.0 - 180.0
-            elevation_delta = pointing["elevation_deg"] - target["elevation_deg"]
-            if abs(azimuth_delta) >= 0.15 or abs(elevation_delta) >= 0.15:
-                mount_status = self.mount.move(pointing["azimuth_deg"], pointing["elevation_deg"])
-            else:
-                mount_status = status
-        except MountSafetyError:
-            self.stop("Mount safety interlock prevented tracking.")
-            raise
-        return {"active": True,
-                "satellite": {"name": self.record.get("OBJECT_NAME", "Unknown"),
-                              "norad_id": str(self.record.get("NORAD_CAT_ID", ""))},
-                "orbital_epoch": self.record.get("EPOCH"),
-                "pointing": pointing, "mount": mount_status}
+        with self._lock:
+            if self.record is None:
+                return {"active": False, "reason": self.reason}
+            pointing = satellite_pointing(self.record, latitude, longitude, elevation_m)
+            if pointing["elevation_deg"] <= 0:
+                return self.stop("Satellite is below the local horizon; tracking stopped.")
+            status = self.mount.status()
+            limits = status["limits"]
+            if not limits["elevation_min_deg"] <= pointing["elevation_deg"] <= limits["elevation_max_deg"]:
+                return self.stop("Satellite elevation is outside simulator soft limits; tracking stopped.")
+            try:
+                target = status["target"]
+                azimuth_delta = (pointing["azimuth_deg"] - target["azimuth_deg"] + 180.0) % 360.0 - 180.0
+                elevation_delta = pointing["elevation_deg"] - target["elevation_deg"]
+                if abs(azimuth_delta) >= 0.15 or abs(elevation_delta) >= 0.15:
+                    mount_status = self.mount.move(pointing["azimuth_deg"], pointing["elevation_deg"])
+                else:
+                    mount_status = status
+            except MountSafetyError:
+                self.stop("Mount safety interlock prevented tracking.")
+                raise
+            return {"active": True,
+                    "satellite": {"name": self.record.get("OBJECT_NAME", "Unknown"),
+                                  "norad_id": str(self.record.get("NORAD_CAT_ID", ""))},
+                    "orbital_epoch": self.record.get("EPOCH"),
+                    "pointing": pointing, "mount": mount_status}
 
     def stop(self, reason: str = "Tracking stopped by operator.") -> dict:
-        self.record = None
-        self.reason = reason
-        return {"active": False, "reason": reason, "mount": self.mount.stop()}
+        with self._lock:
+            self.record = None
+            self.reason = reason
+            return {"active": False, "reason": reason, "mount": self.mount.stop()}
