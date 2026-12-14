@@ -20,6 +20,7 @@ from orbit.observations import (
 )
 from orbit.passes import predict_passes, satellite_positions
 from orbit.sdr import CaptureManager, SDRException, discover_devices
+from orbit.satdump import SatDumpException, SatDumpManager
 
 settings = Settings.from_env()
 app = FastAPI(
@@ -32,6 +33,7 @@ app = FastAPI(
 
 WEB_DIR = Path(__file__).parent / "web"
 sdr_manager = CaptureManager(settings.data_dir)
+satdump_manager = SatDumpManager(settings.data_dir)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
@@ -241,3 +243,36 @@ def sdr_capture_spectrum(capture_id: str) -> dict:
         raise HTTPException(status_code=404, detail="Capture not found") from exc
     except SDRException as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/satdump")
+def satdump_status() -> dict:
+    """Report optional SatDump installation and offline-processing capability."""
+    return satdump_manager.discover()
+
+
+@app.get("/api/satdump/jobs")
+def satdump_jobs() -> dict:
+    jobs = satdump_manager.list()
+    return {"count": len(jobs), "jobs": jobs}
+
+
+@app.post("/api/satdump/jobs", status_code=202)
+def satdump_job_start(payload: dict) -> dict:
+    try:
+        job = satdump_manager.start(
+            sdr_manager,
+            str(payload.get("capture_id", "")),
+            str(payload.get("pipeline_id", "")),
+        )
+        return {"job": job}
+    except SatDumpException as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/satdump/jobs/{job_id}")
+def satdump_job_status(job_id: str) -> dict:
+    try:
+        return {"job": satdump_manager.get(job_id)}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="SatDump job not found") from exc
