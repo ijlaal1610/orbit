@@ -72,6 +72,10 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 - `POST /api/catalogue/refresh` — retrieve a public CelesTrak catalogue.
 - `GET /api/passes?norad_id=25544&hours=24` — predict passes for a satellite.
 - `GET /api/observations?status=planned&limit=200` — list observation sessions.
+- `GET /api/observation-assets` — list recordings and decoder products linked to sessions.
+- `GET /api/observations/{id}/assets` — list assets attached to one session.
+- `POST /api/observations/{id}/assets` — attach a completed capture, SatDump job, or individual product.
+- `DELETE /api/observations/{id}/assets/{asset_link_id}` — remove an association without deleting the source file.
 - `POST /api/observations` — schedule an observation session.
 - `PATCH /api/observations/{id}` — update status, notes, or actual observation times.
 - `GET /api/observations/export?format=csv` — export sessions as CSV (also supports `json`).
@@ -94,13 +98,13 @@ Observation times must include a timezone; the dashboard converts browser-local 
 
 Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, position and pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible. Current positions are calculated snapshots, not continuous live telemetry.
 
-A static project demo is published from `docs/` using GitHub Pages; it is not a live backend. The local ORBIT dashboard and API still require a running Python host.
+A static project demo is prepared in `docs/` for GitHub Pages; it is not a live backend. The local ORBIT dashboard and API still require a running Python host.
 
 See [docs/SDR_SETUP.md](docs/SDR_SETUP.md) for receiver installation, capture format, and SatDump offline processing.
 
 ## GitHub Pages demo
 
-The static interactive demo is built from `docs/` and is separate from the local FastAPI application. To enable publishing, open **Settings → Pages** for this repository and set **Build and deployment → Source** to **GitHub Actions**. The `Deploy ORBIT demo to GitHub Pages` workflow then publishes `docs/index.html` on updates to `main`. The demo does not provide live satellite data, SDR access, or SatDump execution.
+The static interactive demo is built from `docs/` and is separate from the local FastAPI application. The Pages deployment workflow is ready, but publishing still requires enabling **GitHub Actions** as the Pages source in repository settings. To enable publishing, open **Settings → Pages** for this repository and set **Build and deployment → Source** to **GitHub Actions**. The `Deploy ORBIT demo to GitHub Pages` workflow then publishes `docs/index.html` on updates to `main`. The demo does not provide live satellite data, SDR access, or SatDump execution.
 
 ## Configuration
 
