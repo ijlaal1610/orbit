@@ -1,0 +1,110 @@
+# ORBIT Completion Checklist
+
+Use this as the project-wide acceptance checklist. Checkboxes describe required completion, not assumptions. Items marked complete below are implemented in the documented software baseline; they are not necessarily hardware-validated.
+
+## A. Core application
+
+- [x] Python package and FastAPI service.
+- [x] Local dashboard and OpenAPI documentation.
+- [x] Configurable station and data directory.
+- [x] Local-first storage model.
+- [ ] Production configuration validation and migration strategy.
+- [ ] Authenticated remote operation and security review, if remote access is required.
+- [ ] Service manager, monitoring and log rotation.
+
+## B. Orbital catalogue and prediction
+
+- [x] CelesTrak GP/OMM retrieval and local cache.
+- [x] Satellite search.
+- [x] Current positions and pass prediction with Skyfield.
+- [x] Source/epoch provenance and freshness gates.
+- [ ] Compare predictions against independent trusted reference at installation site.
+- [ ] Define acceptable prediction error and data-age policy for each target class.
+
+## C. Observatory and mission planning
+
+- [x] SQLite observation records and status management.
+- [x] Notes, actual times, CSV/JSON export.
+- [x] Asset links and mission intelligence.
+- [x] Operator signal catalogue and equipment profile.
+- [x] SatNOGS confirmed-downlink import with attribution.
+- [x] Compatibility-aware ranking and duplicate-safe scheduling.
+- [x] Background scheduler and stale-data gate.
+- [ ] Detailed selection/rejection audit log.
+- [ ] Resource arbitration for multiple receivers/mounts.
+- [ ] Operator approval and unattended operating modes.
+
+## D. Receiver and RF
+
+- [x] SDR discovery and RTL-SDR CLI probe.
+- [x] Manual RTL-SDR capture.
+- [x] Synthetic test capture clearly labelled as synthetic.
+- [x] Spectrum/waterfall analysis.
+- [x] SatDump offline job integration for real captures.
+- [x] Curated initial NOAA APT and Meteor LRPT/M2-X profiles.
+- [x] Autonomous receiver profile and opt-in interlocks.
+- [x] Real RTL-SDR bounded capture and observation association.
+- [x] Acquisition-time Doppler correction.
+- [ ] Multi-segment full-pass capture.
+- [ ] Continuous/per-segment Doppler retuning.
+- [ ] Durable capture segment and decoder queues.
+- [ ] Crash/restart recovery with duplicate prevention.
+- [ ] SoapySDR autonomous capture backend.
+- [ ] Device health, disk-space and sample-loss diagnostics.
+- [ ] More decoder profiles only after signal-specific verification.
+- [ ] Real RF capture and decoder acceptance test.
+
+## E. Antenna and RF front end
+
+- [ ] Confirm target satellite(s), downlink frequencies, bandwidth and polarization.
+- [ ] Select antenna/feed for each intended band.
+- [ ] Validate gain, beamwidth, impedance and feed compatibility.
+- [ ] Select coax/connectors and estimate line loss.
+- [ ] Determine LNA/filter requirements from link budget and interference survey.
+- [ ] Add grounding, surge protection and weatherproofing.
+- [ ] Bench-test receiver/antenna chain.
+- [ ] Record measured reception performance.
+
+## F. Mount and physical control
+
+- [x] Software mount simulator.
+- [x] Simulator soft limits, movement, stop and latched E-stop.
+- [x] Satellite tracking integration in simulator.
+- [ ] Mechanical design and load/wind calculations.
+- [ ] Select mount, motors and drivers.
+- [ ] Select controller and define communication protocol.
+- [ ] Add encoder feedback and homing.
+- [ ] Add hard travel-limit switches.
+- [ ] Add hardwired physical emergency stop.
+- [ ] Add watchdog and communication-loss stop.
+- [ ] Add cable wrap/collision envelope and manual stow.
+- [ ] Bench test without antenna.
+- [ ] Outdoor calibration and supervised commissioning.
+- [ ] Approve unattended movement only after safety sign-off.
+
+## G. Operator experience
+
+- [x] Dashboard for satellite, pass, observation, mount simulation and receiver controls.
+- [x] Observation asset listing and supported product previews.
+- [ ] Segment timeline and gap/truncation display.
+- [ ] Decoder queue and per-product status.
+- [ ] Alerts for stale data, missing SDR, disk space, capture/decoder faults.
+- [ ] Explainable mission ranking and rejection reasons.
+- [ ] Operator runbook and troubleshooting guide.
+
+## H. Reliability, tests and release
+
+- [x] GitHub Actions CI for pytest and JavaScript syntax.
+- [x] Baseline 84 passing tests.
+- [ ] Segmented receiver test suite.
+- [ ] Backend hardware-in-loop tests.
+- [ ] Security review for any non-local deployment.
+- [ ] Backup/restore and upgrade/rollback verification.
+- [ ] End-to-end RF acceptance record.
+- [ ] Physical mount safety/commissioning record.
+- [ ] Final documentation and release notes.
+- [ ] Release tag and deploy-ready package.
+
+## Completion rule
+
+ORBIT is not complete merely because all software checkboxes are checked. A hardware-enabled release additionally requires real SDR reception, decoder validation, and a separately commissioned physical mount with hardwired safety systems. Keep receive-only scope unless separately reviewed and authorized.
