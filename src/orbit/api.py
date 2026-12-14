@@ -5,24 +5,36 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue
 from orbit.config import Settings
+from orbit.observations import (
+    create_observation,
+    export_observations,
+    initialise_database,
+    list_observations,
+    update_observation,
+)
 from orbit.passes import predict_passes, satellite_positions
 
 settings = Settings.from_env()
 app = FastAPI(
     title="ORBIT Ground Station API",
     description="Receive-first satellite tracking and observation planning platform.",
-    version="0.2.0",
+    version="0.3.0",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
 )
 
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+
+@app.on_event("startup")
+def startup() -> None:
+    initialise_database(settings.data_dir)
 
 
 @app.get("/", include_in_schema=False)
@@ -35,7 +47,7 @@ def health() -> dict:
     catalogue = load_catalogue(settings.data_dir)
     return {
         "status": "ok",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "station_configured": settings.station_configured,
         "catalogue_count": len(catalogue.get("satellites", [])),
         "catalogue_updated_at": catalogue.get("updated_at"),
@@ -72,9 +84,7 @@ def satellites(
 
 
 @app.get("/api/positions")
-def positions(
-    limit: int = Query(default=150, ge=1, le=500),
-) -> dict:
+def positions(limit: int = Query(default=150, ge=1, le=500)) -> dict:
     """Return current sub-satellite points for the cached catalogue."""
     catalogue = load_catalogue(settings.data_dir)
     records = catalogue.get("satellites", [])[:limit]
@@ -129,3 +139,45 @@ def passes(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"count": len(predictions), "passes": predictions}
+
+
+@app.get("/api/observations")
+def observations(
+    status: str | None = None,
+    limit: int = Query(default=200, ge=1, le=1000),
+) -> dict:
+    try:
+        records = list_observations(settings.data_dir, status=status, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"count": len(records), "observations": records}
+
+
+@app.post("/api/observations", status_code=201)
+def observations_create(payload: dict) -> dict:
+    try:
+        record = create_observation(settings.data_dir, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"observation": record}
+
+
+@app.patch("/api/observations/{observation_id}")
+def observations_update(observation_id: int, payload: dict) -> dict:
+    try:
+        record = update_observation(settings.data_dir, observation_id, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Observation not found")
+    return {"observation": record}
+
+
+@app.get("/api/observations/export")
+def observations_export(format: str = Query(default="csv", pattern="^(csv|json)$")) -> Response:
+    content, media_type = export_observations(settings.data_dir, format)
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="orbit-observations.{format}"'},
+    )
