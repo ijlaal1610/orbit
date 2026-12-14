@@ -4,6 +4,7 @@ const fmt = (value) => value ? new Date(value).toLocaleString() : "—";
 const toIso = (value) => value ? new Date(value).toISOString() : null;
 let viewer = null;
 let searchTimer = null;
+let selectedOrbitalEpoch = null;
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -73,6 +74,7 @@ function fillObservation(item) {
   $("obs-name").value = item.name || ""; $("obs-norad").value = item.norad_id || "";
   $("obs-start").value = toLocalInput(item.rise); $("obs-end").value = toLocalInput(item.set);
   $("obs-notes").value = `Predicted pass. Peak: ${fmt(item.culmination)}. Minimum elevation: ${item.minimum_elevation_deg}°.`;
+  selectedOrbitalEpoch = item.orbital_epoch || null;
   $("observatory").scrollIntoView({behavior:"smooth",block:"start"}); $("obs-message").textContent = "Pass details filled in. Review and schedule the session.";
 }
 
@@ -100,7 +102,7 @@ async function loadObservations() {
     const controls = document.createElement("div"); controls.className = "observation-controls";
     const statusSelect = document.createElement("select");
     for (const state of ["planned","observing","completed","skipped"]) { const option = document.createElement("option"); option.value = state; option.textContent = state[0].toUpperCase()+state.slice(1); option.selected = item.status === state; statusSelect.appendChild(option); }
-    statusSelect.addEventListener("change", () => updateObservation(item.id,{status:statusSelect.value}));
+    statusSelect.addEventListener("change", () => { const patch = {status:statusSelect.value}; if (statusSelect.value === "observing" && !item.observed_start) patch.observed_start = new Date().toISOString(); if (statusSelect.value === "completed" && !item.observed_end) patch.observed_end = new Date().toISOString(); updateObservation(item.id,patch); });
     const edit = document.createElement("button"); edit.className = "tiny-button secondary"; edit.textContent = "Edit notes"; edit.addEventListener("click", async () => { const next = window.prompt("Update observation notes", item.notes || ""); if (next !== null) await updateObservation(item.id,{notes:next}); });
     controls.append(statusSelect,edit); card.appendChild(controls); host.appendChild(card);
   }
@@ -126,8 +128,8 @@ $("passes-button").addEventListener("click",async () => {
 $("observation-form").addEventListener("submit",async (event) => {
   event.preventDefault(); const button = $("schedule-button"); button.disabled = true;
   try {
-    await api("/api/observations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({satellite_name:$("obs-name").value,satellite_norad_id:$("obs-norad").value,scheduled_start:toIso($("obs-start").value),scheduled_end:toIso($("obs-end").value),notes:$("obs-notes").value,data_source:"CelesTrak GP/OMM"})});
-    $("observation-form").reset(); $("obs-message").textContent="Observation session saved to the local database."; await loadObservations();
+    await api("/api/observations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({satellite_name:$("obs-name").value,satellite_norad_id:$("obs-norad").value,scheduled_start:toIso($("obs-start").value),scheduled_end:toIso($("obs-end").value),notes:$("obs-notes").value,data_source:"CelesTrak GP/OMM",orbital_epoch:selectedOrbitalEpoch})});
+    $("observation-form").reset(); selectedOrbitalEpoch=null; $("obs-message").textContent="Observation session saved to the local database."; await loadObservations();
   } catch (error) { $("obs-message").textContent=error.message; } finally { button.disabled=false; }
 });
 $("status-filter").addEventListener("change",() => loadObservations().catch((error) => { $("obs-message").textContent=error.message; }));
