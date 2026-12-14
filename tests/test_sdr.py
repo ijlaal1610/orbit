@@ -52,3 +52,74 @@ def test_simulated_capture_produces_analyzable_signal(tmp_path):
     assert len(analysis["waterfall_db"]) > 0
     peak_index = max(range(256), key=analysis["spectrum_db"].__getitem__)
     assert abs(analysis["frequency_offsets_hz"][peak_index] - 30_000) < 3_000
+
+
+from orbit.satdump import SatDumpException, SatDumpManager
+
+
+class _RealCaptureStub:
+    def get(self, capture_id):
+        return {"id": capture_id, "backend": "rtl_sdr", "sample_rate": 250_000}
+
+    def file_path(self, capture_id):
+        return self.path
+
+
+def test_satdump_rejects_simulated_recordings(tmp_path, monkeypatch):
+    from orbit import satdump as satdump_module
+
+    monkeypatch.setattr(satdump_module.shutil, "which", lambda _: "/usr/bin/satdump")
+    manager = SatDumpManager(tmp_path)
+
+    class SimulatedCapture:
+        def get(self, capture_id):
+            return {"id": capture_id, "backend": "simulated", "sample_rate": 250_000}
+
+        def file_path(self, capture_id):
+            path = tmp_path / "capture.cu8"
+            path.write_bytes(b"\\x00\\x00")
+            return path
+
+    with pytest.raises(SatDumpException, match="simulated I/Q"):
+        manager.start(SimulatedCapture(), "fake-id", "noaa_apt")
+
+
+def test_satdump_validates_pipeline_identifier(tmp_path, monkeypatch):
+    from orbit import satdump as satdump_module
+
+    monkeypatch.setattr(satdump_module.shutil, "which", lambda _: "/usr/bin/satdump")
+    manager = SatDumpManager(tmp_path)
+    with pytest.raises(SatDumpException, match="pipeline_id"):
+        manager.start(_RealCaptureStub(), "capture-id", "../../unsafe")
+
+
+def test_satdump_builds_safe_offline_command(tmp_path, monkeypatch):
+    from orbit import satdump as satdump_module
+
+    monkeypatch.setattr(satdump_module.shutil, "which", lambda _: "/usr/bin/satdump")
+    stub = _RealCaptureStub()
+    stub.path = tmp_path / "real-capture.cu8"
+    stub.path.write_bytes(b"\\x00" * 8192)
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        class Result:
+            returncode = 0
+            stdout = "processed"
+            stderr = ""
+        return Result()
+
+    monkeypatch.setattr(satdump_module.subprocess, "run", fake_run)
+    manager = SatDumpManager(tmp_path)
+    job = manager.start(stub, "capture-id", "noaa_apt")
+    deadline = time.time() + 3
+    while time.time() < deadline:
+        job = manager.get(job["id"])
+        if job["status"] in {"completed", "failed"}:
+            break
+        time.sleep(0.01)
+    assert job["status"] == "completed", job.get("error")
+    assert commands[0][:4] == ["/usr/bin/satdump", "pipeline", "noaa_apt", "baseband"]
+    assert "--baseband_format" in commands[0]
+    assert commands[0][commands[0].index("--baseband_format") + 1] == "cu8"
