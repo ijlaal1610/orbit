@@ -210,3 +210,43 @@ def schedule_opportunities(data_dir: Path, evaluation: dict, profile: dict) -> d
             "data_source": candidate.get("data_source", "CelesTrak GP/OMM"),
         })
     return create_observations_from_passes(data_dir, passes)
+
+
+
+def run_autonomy_cycle(data_dir: Path, latitude: float, longitude: float,
+                       elevation_m: float, records: list[dict],
+                       now: datetime | None = None) -> dict:
+    """Run one opt-in unattended planning cycle and persist its audit summary."""
+    profile = load_equipment_profile(data_dir)
+    if not profile.get("enabled"):
+        result = {"state": "disabled", "created_count": 0, "duplicate_count": 0,
+                  "eligible_count": 0, "message": "Autonomous scheduling is disabled."}
+    elif not profile.get("configured"):
+        result = {"state": "blocked", "created_count": 0, "duplicate_count": 0,
+                  "eligible_count": 0, "message": "Configure antenna and receiver capabilities first."}
+    else:
+        evaluation = evaluate_opportunities(records, latitude, longitude, elevation_m,
+            profile, load_signal_catalogue(data_dir), hours=48, now=now)
+        scheduled = schedule_opportunities(data_dir, evaluation, profile) if evaluation.get("candidates") else {"created": [], "duplicates": []}
+        result = {
+            "state": "active", "created_count": len(scheduled["created"]),
+            "duplicate_count": len(scheduled["duplicates"]),
+            "eligible_count": evaluation["eligible_count"],
+            "rejected_count": evaluation["rejected_count"],
+            "message": evaluation.get("blocked_reason") or "Autonomous planning cycle completed.",
+            "generated_at": evaluation["generated_at"],
+        }
+    result["last_run_at"] = datetime.now(timezone.utc).isoformat()
+    data_dir.mkdir(parents=True, exist_ok=True)
+    target = data_dir / "autonomy_status.json"
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    temporary.replace(target)
+    return result
+
+
+def load_autonomy_status(data_dir: Path) -> dict[str, Any]:
+    return _read_json(data_dir / "autonomy_status.json", {
+        "state": "not_started", "created_count": 0, "duplicate_count": 0,
+        "eligible_count": 0, "message": "The background scheduler has not completed a cycle yet.",
+    })

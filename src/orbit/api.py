@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from datetime import datetime, timezone
+import json
+import os
 import re
+import threading
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
@@ -11,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 
 from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue
-from orbit.autonomy import (AutonomyError, evaluate_opportunities, load_equipment_profile, load_signal_catalogue, save_equipment_profile, save_signal_catalogue, schedule_opportunities)
+from orbit.autonomy import (AutonomyError, evaluate_opportunities, load_equipment_profile, load_signal_catalogue, save_equipment_profile, save_signal_catalogue, schedule_opportunities, run_autonomy_cycle, load_autonomy_status)
 from orbit.config import Settings
 from orbit.observations import (
     create_observation,
@@ -51,9 +55,46 @@ satdump_manager = SatDumpManager(settings.data_dir)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
+_autonomy_shutdown = threading.Event()
+_autonomy_thread: threading.Thread | None = None
+
+
+def _autonomy_worker() -> None:
+    try:
+        interval = max(60, min(3600, int(os.getenv("ORBIT_AUTONOMY_INTERVAL_SECONDS", "300"))))
+    except ValueError:
+        interval = 300
+    while not _autonomy_shutdown.is_set():
+        try:
+            catalogue = load_catalogue(settings.data_dir)
+            if settings.station_configured:
+                run_autonomy_cycle(settings.data_dir, settings.latitude, settings.longitude,
+                    settings.elevation_m, catalogue.get("satellites", []))
+            else:
+                run_autonomy_cycle(settings.data_dir, 0.0, 0.0, settings.elevation_m, [])
+        except Exception as exc:
+            status = {"state": "error", "message": str(exc)[:1000],
+                      "last_run_at": datetime.now(timezone.utc).isoformat()}
+            settings.data_dir.mkdir(parents=True, exist_ok=True)
+            (settings.data_dir / "autonomy_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
+        _autonomy_shutdown.wait(interval)
+
+
 @app.on_event("startup")
 def startup() -> None:
+    global _autonomy_thread
     initialise_database(settings.data_dir)
+    _autonomy_shutdown.clear()
+    if _autonomy_thread is None or not _autonomy_thread.is_alive():
+        _autonomy_thread = threading.Thread(target=_autonomy_worker, name="orbit-autonomy", daemon=True)
+        _autonomy_thread.start()
+
+
+@app.on_event("shutdown")
+def shutdown() -> None:
+    _autonomy_shutdown.set()
+    if _autonomy_thread and _autonomy_thread.is_alive():
+        _autonomy_thread.join(timeout=2)
 
 
 @app.get("/", include_in_schema=False)
@@ -436,6 +477,12 @@ def satdump_job_product_image(job_id: str, relative_path: str) -> FileResponse:
         raise HTTPException(status_code=404, detail="Product not found") from exc
     return FileResponse(path, media_type=media_type, filename=path.name)
 
+
+
+@app.get("/api/autonomy/status")
+def autonomy_status() -> dict:
+    """Return the latest unattended scheduler cycle summary."""
+    return load_autonomy_status(settings.data_dir)
 
 
 @app.get("/api/autonomy/profile")
