@@ -5,3 +5,5 @@
 .sdr-tools{display:grid;gap:5px;margin:16px 0;padding:14px;background:#0b1524;border:1px solid var(--line);border-radius:9px}.sdr-tools p{font-size:12px;color:var(--text);margin:0}.sdr-tools small{font-size:11px;color:var(--muted);line-height:1.5}.error{color:#ff9d9d}.sdr-tools:empty{display:none}#sdr-form{margin-top:12px}
 
 .signal-visuals{display:grid;grid-template-columns:1fr;gap:18px;margin-top:24px}.signal-visuals h3{font-size:15px;margin:0 0 9px}.signal-visuals canvas{display:block;width:100%;height:auto;min-height:150px;border:1px solid var(--line);border-radius:8px;background:#091321}#sdr-analysis-note{font-size:11px}
+
+.observation-form input[type=checkbox]{width:auto;min-width:18px;min-height:18px;margin:8px 0 0;accent-color:var(--cyan)}.parameter-help{display:block;color:var(--muted);font-size:10px;line-height:1.5;margin:-8px 0 10px}
