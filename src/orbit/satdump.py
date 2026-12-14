@@ -95,16 +95,204 @@ SATDUMP_PROFILES: tuple[dict[str, Any], ...] = (
 )
 
 
+PROFILE_PARAMETER_SCHEMAS: dict[str, list[dict[str, Any]]] = {
+    "noaa_apt": [
+        {
+            "key": "satellite_number",
+            "label": "Satellite number",
+            "type": "select",
+            "choices": [
+                "15",
+                "18",
+                "19"
+            ],
+            "help": "Needed for projections and overlays."
+        },
+        {
+            "key": "start_timestamp",
+            "label": "Recording start time (UTC Unix seconds)",
+            "type": "integer",
+            "min": 1,
+            "help": "Optional if timestamp metadata is already available."
+        },
+        {
+            "key": "align_timestamps",
+            "label": "Align timestamps",
+            "type": "boolean",
+            "default": true
+        },
+        {
+            "key": "sdrpp_noise_reduction",
+            "label": "SDR++ noise reduction",
+            "type": "boolean",
+            "default": true
+        },
+        {
+            "key": "save_unsynced",
+            "label": "Save unsynchronised image",
+            "type": "boolean",
+            "default": true
+        },
+        {
+            "key": "autocrop_wedges",
+            "label": "Auto-crop telemetry wedges",
+            "type": "boolean",
+            "default": false
+        },
+        {
+            "key": "max_crop_stddev",
+            "label": "Maximum crop standard deviation",
+            "type": "integer",
+            "min": 400,
+            "max": 10000,
+            "default": 3500
+        },
+        {
+            "key": "save_wav",
+            "label": "Save WAV audio",
+            "type": "boolean",
+            "default": false
+        }
+    ],
+    "meteor_m2_lrpt": [
+        {
+            "key": "satellite_number",
+            "label": "Satellite identifier override",
+            "type": "select",
+            "choices": [
+                "M2",
+                "M2-2",
+                "M2-3",
+                "M2-4"
+            ],
+            "help": "Optional; leave unset for automatic detection."
+        },
+        {
+            "key": "fill_missing",
+            "label": "Fill missing image lines",
+            "type": "boolean",
+            "default": false
+        },
+        {
+            "key": "max_fill_lines",
+            "label": "Maximum contiguous lines to fill",
+            "type": "integer",
+            "min": 1,
+            "max": 500,
+            "default": 50
+        }
+    ],
+    "meteor_m2x_lrpt": [
+        {
+            "key": "satellite_number",
+            "label": "Satellite identifier override",
+            "type": "select",
+            "choices": [
+                "M2",
+                "M2-2",
+                "M2-3",
+                "M2-4"
+            ],
+            "help": "Optional; leave unset for automatic detection."
+        },
+        {
+            "key": "fill_missing",
+            "label": "Fill missing image lines",
+            "type": "boolean",
+            "default": false
+        },
+        {
+            "key": "max_fill_lines",
+            "label": "Maximum contiguous lines to fill",
+            "type": "integer",
+            "min": 1,
+            "max": 500,
+            "default": 50
+        },
+        {
+            "key": "rs_usecheck",
+            "label": "Enforce Reed-Solomon checks",
+            "type": "boolean",
+            "default": true
+        }
+    ],
+    "meteor_m2x_lrpt_80k": [
+        {
+            "key": "satellite_number",
+            "label": "Satellite identifier override",
+            "type": "select",
+            "choices": [
+                "M2",
+                "M2-2",
+                "M2-3",
+                "M2-4"
+            ],
+            "help": "Optional; leave unset for automatic detection."
+        },
+        {
+            "key": "fill_missing",
+            "label": "Fill missing image lines",
+            "type": "boolean",
+            "default": false
+        },
+        {
+            "key": "max_fill_lines",
+            "label": "Maximum contiguous lines to fill",
+            "type": "integer",
+            "min": 1,
+            "max": 500,
+            "default": 50
+        }
+    ]
+}
+
 def list_satdump_profiles() -> list[dict[str, Any]]:
     """Return a copy of the curated, documented SatDump profiles."""
-    return [dict(profile) for profile in SATDUMP_PROFILES]
+    profiles = []
+    for profile in SATDUMP_PROFILES:
+        item = dict(profile)
+        item["parameter_schema"] = [dict(parameter) for parameter in PROFILE_PARAMETER_SCHEMAS.get(profile["id"], [])]
+        profiles.append(item)
+    return profiles
 
 
 def get_satdump_profile(profile_id: str) -> dict[str, Any]:
-    for profile in SATDUMP_PROFILES:
+    for profile in list_satdump_profiles():
         if profile["id"] == profile_id:
-            return dict(profile)
+            return profile
     raise SatDumpException(f"Unknown SatDump profile: {profile_id}")
+
+
+def validate_profile_parameters(profile: dict[str, Any], parameters: dict[str, Any] | None) -> dict[str, Any]:
+    """Validate only explicitly supported, profile-specific SatDump CLI parameters."""
+    supplied = parameters or {}
+    if not isinstance(supplied, dict):
+        raise SatDumpException("parameters must be a JSON object")
+    schema = {item["key"]: item for item in profile.get("parameter_schema", [])}
+    unknown = sorted(set(supplied) - set(schema))
+    if unknown:
+        raise SatDumpException("Unsupported parameter(s) for this profile: " + ", ".join(unknown))
+    validated: dict[str, Any] = {}
+    for key, value in supplied.items():
+        spec = schema[key]
+        kind = spec["type"]
+        if kind == "boolean":
+            if not isinstance(value, bool):
+                raise SatDumpException(f"{key} must be true or false")
+            validated[key] = value
+        elif kind == "integer":
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise SatDumpException(f"{key} must be an integer")
+            if value < spec.get("min", value) or value > spec.get("max", value):
+                raise SatDumpException(f"{key} is outside the permitted range")
+            validated[key] = value
+        elif kind == "select":
+            if not isinstance(value, str) or value not in spec.get("choices", []):
+                raise SatDumpException(f"{key} must be one of: " + ", ".join(spec.get("choices", [])))
+            validated[key] = value
+        else:
+            raise SatDumpException(f"Unsupported parameter type in profile: {kind}")
+    return validated
 
 
 class SatDumpManager:
@@ -144,13 +332,16 @@ class SatDumpManager:
             result["message"] = f"SatDump was found but version detection failed: {type(exc).__name__}"
         return result
 
-    def start(self, capture_manager: CaptureManager, capture_id: str, pipeline_id: str, profile_id: str | None = None) -> dict[str, Any]:
+    def start(self, capture_manager: CaptureManager, capture_id: str, pipeline_id: str, profile_id: str | None = None, parameters: dict[str, Any] | None = None) -> dict[str, Any]:
         pipeline = str(pipeline_id).strip()
         if not PIPELINE_PATTERN.fullmatch(pipeline):
             raise SatDumpException("pipeline_id must contain only lowercase letters, numbers, and underscores")
         profile = get_satdump_profile(profile_id) if profile_id else None
         if profile and profile["pipeline_id"] != pipeline:
             raise SatDumpException("The selected profile does not match the requested pipeline")
+        if parameters and not profile:
+            raise SatDumpException("Select a curated profile before supplying pipeline parameters")
+        validated_parameters = validate_profile_parameters(profile, parameters) if profile else {}
         executable = shutil.which("satdump")
         if not executable:
             raise SatDumpException("SatDump executable not found. Install SatDump and ensure it is on PATH.")
@@ -177,6 +368,7 @@ class SatDumpManager:
                 "--samplerate", str(int(capture["sample_rate"])),
                 "--baseband_format", "cu8",
             ]
+            command.extend(f"--{key}={value}" for key, value in validated_parameters.items())
             job = {
                 "id": job_id,
                 "capture_id": capture_id,
@@ -184,6 +376,7 @@ class SatDumpManager:
                 "profile_id": profile["id"] if profile else None,
                 "profile_name": profile["name"] if profile else None,
                 "profile_metadata": profile,
+                "parameters": validated_parameters,
                 "status": "queued",
                 "created_at": _utc_now(),
                 "started_at": None,
