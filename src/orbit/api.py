@@ -487,7 +487,7 @@ def autonomy_schedule() -> dict:
     profile = load_equipment_profile(settings.data_dir)
     if not profile.get("enabled"):
         raise HTTPException(status_code=409, detail="Autonomous scheduling is disabled in the equipment profile.")
-    evaluation = autonomy_evaluate()
+    evaluation = autonomy_evaluate(hours=48)
     if not evaluation.get("candidates"):
         return {"created": [], "duplicates": [], "created_count": 0,
                 "duplicate_count": 0, "blocked_reason": evaluation.get("blocked_reason")}

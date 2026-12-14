@@ -7,6 +7,7 @@ separately and station hardware capabilities must be configured explicitly.
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -53,7 +54,10 @@ def save_equipment_profile(data_dir: Path, payload: dict[str, Any]) -> dict[str,
             if not isinstance(band, dict):
                 raise AutonomyError(f"Each {field} entry must be an object")
             low, high = band.get("min"), band.get("max")
-            if isinstance(low, bool) or isinstance(high, bool) or not isinstance(low, (int, float)) or not isinstance(high, (int, float)) or low <= 0 or high < low:
+            if (isinstance(low, bool) or isinstance(high, bool)
+                    or not isinstance(low, (int, float)) or not isinstance(high, (int, float))
+                    or not math.isfinite(low) or not math.isfinite(high)
+                    or low <= 0 or high < low):
                 raise AutonomyError(f"{field} entries require positive min and max Hz, with max >= min")
             clean.append({"min": float(low), "max": float(high)})
         bands[field] = clean
@@ -67,9 +71,12 @@ def save_equipment_profile(data_dir: Path, payload: dict[str, Any]) -> dict[str,
         raise AutonomyError("minimum_elevation_deg must be between 0 and 90")
     if isinstance(maximum, bool) or not isinstance(maximum, int) or not 1 <= maximum <= 100:
         raise AutonomyError("maximum_missions_per_run must be between 1 and 100")
+    enabled = payload.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise AutonomyError("enabled must be a boolean")
     result = {
         "configured": bool(bands["antenna_bands_hz"] and bands["receiver_bands_hz"]),
-        "enabled": bool(payload.get("enabled", False)),
+        "enabled": enabled,
         "profile_name": str(payload.get("profile_name", "Receive station"))[:100],
         **bands,
         "modulations": sorted({v.strip().upper() for v in payload.get("modulations", [])}),
@@ -106,7 +113,8 @@ def save_signal_catalogue(data_dir: Path, payload: dict[str, Any]) -> dict[str, 
             frequency = signal.get("frequency_hz")
             modulation = str(signal.get("modulation", "")).strip().upper()
             polarization = str(signal.get("polarization", "")).strip().upper()
-            if isinstance(frequency, bool) or not isinstance(frequency, (int, float)) or frequency <= 0:
+            if (isinstance(frequency, bool) or not isinstance(frequency, (int, float))
+                    or not math.isfinite(frequency) or frequency <= 0):
                 raise AutonomyError("Each signal requires a positive frequency_hz")
             if not modulation or len(modulation) > 40:
                 raise AutonomyError("Each signal requires a modulation label")
