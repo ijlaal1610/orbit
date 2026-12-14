@@ -86,6 +86,8 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 - `GET /api/satdump/profiles` — list curated decoder profiles and supported options.
 - `POST /api/satdump/jobs` — process a real RTL-SDR recording with a selected profile and optional validated parameters.
 - `GET /api/satdump/jobs` and `GET /api/satdump/jobs/{id}` — inspect decoder jobs.
+- `GET /api/satdump/jobs/{id}/products` — list supported image and metadata products.
+- `GET /api/satdump/jobs/{id}/products/{path}` — preview a safe image product from that job.
 - `GET /api/docs` — interactive OpenAPI documentation.
 
 Observation times must include a timezone; the dashboard converts browser-local times to UTC before saving. Session data is stored in `ORBIT_DATA_DIR/observations.sqlite3` (default: `./data/observations.sqlite3`). It is not uploaded to a cloud service.
