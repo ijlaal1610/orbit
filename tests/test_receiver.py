@@ -221,3 +221,19 @@ def test_receiver_automatically_runs_a_multi_segment_pass_and_decode_queue(tmp_p
     assert len(decoder.started) == 3
     assert len([item for item in list_observation_assets(tmp_path, mission["id"])
                 if item["asset_type"] == "capture"]) == 3
+
+
+def test_satdump_manager_marks_persisted_inflight_jobs_interrupted_on_restart(tmp_path):
+    import json
+    from orbit.satdump import SatDumpManager
+
+    job_dir = tmp_path / "satdump"
+    job_dir.mkdir()
+    job = {"id": "abcdef123456", "status": "processing", "created_at": "2026-12-14T10:00:00+00:00"}
+    (job_dir / "job-abcdef123456.json").write_text(json.dumps(job), encoding="utf-8")
+
+    manager = SatDumpManager(tmp_path)
+    recovered = manager.get("abcdef123456")
+    assert recovered["status"] == "interrupted"
+    assert "Server restarted" in recovered["error"]
+    assert not any(item["status"] in {"queued", "processing"} for item in manager.list())

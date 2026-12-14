@@ -138,6 +138,12 @@ class ReceiverAutomation:
             if self._last_completed_observation_id == observation_id:
                 decode = self._decoder_worker.tick()
                 self._status.update({"decoder_worker": decode})
+                try:
+                    manifest = self._segment_ledger.get(observation_id)
+                    self._status["segments"] = manifest["segments"]
+                    self._status["decoder_queue"] = manifest["decoder_queue"]
+                except (KeyError, SegmentLedgerError):
+                    pass
                 if decode.get("state") == "processing":
                     self._status["state"] = "decoding"
                 elif decode.get("state") == "completed":
@@ -374,6 +380,14 @@ class ReceiverAutomation:
         with self._lock:
             result = self._decoder_worker.tick()
             self._status["decoder_worker"] = result
+            observation_id = self._status.get("observation_id")
+            if isinstance(observation_id, int):
+                try:
+                    manifest = self._segment_ledger.get(observation_id)
+                    self._status["segments"] = manifest["segments"]
+                    self._status["decoder_queue"] = manifest["decoder_queue"]
+                except (KeyError, SegmentLedgerError):
+                    pass
             self._save_status()
             return result
 

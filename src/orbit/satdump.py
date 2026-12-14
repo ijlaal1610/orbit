@@ -297,6 +297,22 @@ class SatDumpManager:
         self.job_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._jobs: dict[str, dict[str, Any]] = {}
+        self._recover_interrupted_jobs()
+
+    def _recover_interrupted_jobs(self) -> None:
+        """Prevent stale persisted jobs from blocking the queue after a restart."""
+        for path in self.job_dir.glob("job-*.json"):
+            try:
+                job = json.loads(path.read_text(encoding="utf-8"))
+                if job.get("status") in {"queued", "processing"}:
+                    job["status"] = "interrupted"
+                    job["error"] = "Server restarted while SatDump was active; inspect the recording before retrying."
+                    job["completed_at"] = _utc_now()
+                    self._save(job)
+                if isinstance(job.get("id"), str):
+                    self._jobs[job["id"]] = job
+            except (OSError, json.JSONDecodeError, KeyError, TypeError):
+                continue
 
     def discover(self) -> dict[str, Any]:
         executable = shutil.which("satdump")
