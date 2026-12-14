@@ -98,7 +98,11 @@ A static project demo is published from `docs/` using GitHub Pages; it is not a 
 
 See [docs/SDR_SETUP.md](docs/SDR_SETUP.md) for receiver installation, capture format, and SatDump offline processing.
 
-## GitHub Pages demo\n\nThe static interactive demo is built from `docs/` and is separate from the local FastAPI application. To enable publishing, open **Settings → Pages** for this repository and set **Build and deployment → Source** to **GitHub Actions**. The `Deploy ORBIT demo to GitHub Pages` workflow then publishes `docs/index.html` on updates to `main`. The demo does not provide live satellite data, SDR access, or SatDump execution.\n\n## Configuration
+## GitHub Pages demo
+
+The static interactive demo is built from `docs/` and is separate from the local FastAPI application. To enable publishing, open **Settings → Pages** for this repository and set **Build and deployment → Source** to **GitHub Actions**. The `Deploy ORBIT demo to GitHub Pages` workflow then publishes `docs/index.html` on updates to `main`. The demo does not provide live satellite data, SDR access, or SatDump execution.
+
+## Configuration
 
 See [.env.example](.env.example). ORBIT deliberately does not guess the station location. Set:
 
