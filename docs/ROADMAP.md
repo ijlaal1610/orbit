@@ -36,7 +36,7 @@
 - [x] Capture metadata, status history, and raw IQ downloads.
 - [x] Dashboard controls for backend, centre frequency, sample rate, duration, and gain.
 - [x] Enforce capture duration, sample-rate, frequency, and file-size limits.
-- [ ] SatDump decoder profile integration and payload-specific decoding workflows.
+- [x] SatDump CLI discovery and version reporting.\n- [x] Safe offline processing jobs for completed real RTL-SDR .cu8 recordings.\n- [ ] Curated satellite/payload decoder profiles and compatibility metadata.\n- [ ] Parse SatDump products and link outputs to observation sessions.
 - [x] Synthetic I/Q signal generation for hardware-free development.
 - [x] FFT spectrum and waterfall visualisation for completed recordings.
 - [ ] Link capture records to observation sessions.
