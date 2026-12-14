@@ -131,3 +131,14 @@ This is the next major engineering milestone.
 - [ ] Connect the ledger and queue to autonomous receiver execution, actual capture sequencing and SatDump worker lifecycle.
 
 This milestone implements persistence and state primitives only. It does not start SDR/SatDump processes, resume interrupted hardware work automatically, or claim full-pass reception.
+
+
+### Priority 1 progress — sequential capture coordinator
+
+- [x] Add a reusable coordinator that executes planned RTL-SDR segments sequentially and waits for each capture process to finish before starting the next.
+- [x] Recalculate Doppler-corrected centre frequency and revalidate antenna/receiver bands at every segment boundary.
+- [x] Persist actual capture timing, byte counts, capture paths, per-boundary gaps and capture failures in the segment manifest.
+- [x] Link every segment recording to its observation and enqueue supported decoder work without waiting for SatDump.
+- [ ] Integrate this coordinator into ReceiverAutomation and add a managed SatDump queue worker plus restart/operator recovery controls.
+
+This coordinator is implemented as a separately tested execution component. It is not yet wired into the autonomous controller; real RTL-SDR hardware and RF timing remain unvalidated.

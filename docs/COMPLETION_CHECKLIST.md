@@ -117,3 +117,12 @@ ORBIT is not complete merely because all software checkboxes are checked. A hard
 - [x] Persist decoder queue entries with duplicate protection, FIFO claiming and terminal states.
 - [x] Recover in-flight records as interrupted without silently retrying potentially unsafe hardware/decoder work.
 - [ ] Integrate persistence with live receiver capture, per-segment Doppler, SatDump processing and dashboard visibility.
+
+
+## Incremental completion record — sequential segment execution component
+
+- [x] Execute ordered RTL-SDR segments one at a time, waiting for the previous capture to finalize.
+- [x] Recalculate Doppler and enforce both configured RF band limits before every segment.
+- [x] Record actual segment timing, file bytes, capture path, inter-segment gap and failed/partial states.
+- [x] Associate each recording with its observation and queue supported decoding work durably.
+- [ ] Wire the coordinator into autonomous receiver lifecycle, implement SatDump queue worker and dashboard segment timeline.
