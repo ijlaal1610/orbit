@@ -100,3 +100,15 @@ API endpoints:
 - `GET /api/satdump/jobs/{id}/products/{path}` — preview a supported image product from that job.
 
 The profile catalogue identifies the SatDump pipeline, satellite family, signal type, broad band, input format, and cautions. It deliberately does not invent exact tuning frequencies or universal sample rates. The dashboard exposes allow-listed parameters for NOAA APT (satellite number, recording timestamp, timestamp alignment, noise reduction, unsynchronised image saving, telemetry wedge cropping, crop threshold, and WAV output) and Meteor LRPT (satellite override, missing-line repair, maximum fill length, and Reed-Solomon checking for the 72k M2-X pipeline). Parameter values are validated against each profile before they are passed as CLI options. Unset fields are left to SatDump's own defaults. Consult the [official SatDump pipeline documentation](https://docs.satdump.org/md_docs_2pages_2Pipelines.html) before choosing a pipeline. Synthetic captures cannot be processed through this workflow, and successful command execution alone does not establish that decoded products are scientifically valid.
+
+
+## Observation asset provenance
+
+Completed captures, SatDump jobs, and individual decoded products can be attached to an observation session in the dashboard. The observation record stores links, not copies of the large I/Q or image files. Linking a SatDump job or product also links its source capture, preserving the provenance chain. Supported API routes:
+
+- `GET /api/observation-assets` — list all session asset links.
+- `GET /api/observations/{id}/assets` — list links for one session.
+- `POST /api/observations/{id}/assets` — attach a `capture`, `satdump_job`, or `product` (product requires its relative output path).
+- `DELETE /api/observations/{id}/assets/{asset_link_id}` — remove an association without deleting the underlying recording or product.
+
+Only finished captures and finished decoder jobs can be linked. Product paths must match a discovered product inside the corresponding SatDump output directory. Simulator captures remain explicitly labelled as simulated.
