@@ -1,50 +1,34 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090f1c">
-  <title>ORBIT — Ground Station</title>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1c"><title>ORBIT — Ground Station</title>
   <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.125/Build/Cesium/Widgets/widgets.css">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark">◉</span><div><strong>ORBIT</strong><small>GROUND STATION</small></div></div>
-    <div class="status"><span class="pulse"></span><span id="service-status">CONNECTING</span></div>
-  </header>
+  <header class="topbar"><div class="brand"><span class="brand-mark">◉</span><div><strong>ORBIT</strong><small>GROUND STATION</small></div></div><div class="status"><span class="pulse"></span><span id="service-status">CONNECTING</span></div></header>
   <main>
-    <section class="hero">
-      <div><p class="eyebrow">MISSION CONTROL / PHASE 01.1</p><h1>Satellite intelligence.<br><em>From your own station.</em></h1>
-      <p class="intro">Explore current orbital positions, search public satellite catalogues and plan visible passes from your ground station.</p></div>
-      <div class="hero-orbit" aria-hidden="true"><div class="planet"></div><i></i><b></b></div>
-    </section>
+    <section class="hero"><div><p class="eyebrow">MISSION CONTROL / PHASE 02</p><h1>Satellite intelligence.<br><em>From your own station.</em></h1><p class="intro">Track orbital objects, plan observation sessions and maintain a permanent local record of your observatory operations.</p></div><div class="hero-orbit" aria-hidden="true"><div class="planet"></div><i></i><b></b></div></section>
     <section class="metrics">
       <article><span>STATION</span><strong id="station-name">Not configured</strong><small id="station-coords">Coordinates required</small></article>
       <article><span>CATALOGUE</span><strong id="sat-count">0</strong><small id="catalogue-updated">No catalogue loaded</small></article>
-      <article><span>LIVE POSITIONS</span><strong id="position-count">—</strong><small id="position-updated">Waiting for orbital data</small></article>
+      <article><span>OBSERVATION LOG</span><strong id="observation-count">0</strong><small>Sessions stored locally</small></article>
     </section>
-    <section class="panel">
-      <div class="panel-heading"><div><p class="eyebrow">GLOBAL SITUATIONAL AWARENESS</p><h2>Live orbital map</h2></div><button class="secondary" id="positions-button">Update positions</button></div>
-      <p class="muted">Satellite markers show calculated sub-satellite points from the latest cached public orbital elements. Positions are refreshed on demand.</p>
-      <div id="globe" role="img" aria-label="Interactive three-dimensional Earth showing satellite positions"><div id="globe-message">Loading 3D Earth…</div></div>
-      <p class="muted" id="globe-attribution">Map imagery © OpenStreetMap contributors. 3D globe powered by CesiumJS.</p>
+    <section class="panel"><div class="panel-heading"><div><p class="eyebrow">GLOBAL SITUATIONAL AWARENESS</p><h2>Live orbital map</h2></div><button class="secondary" id="positions-button">Update positions</button></div><p class="muted">Satellite markers show calculated sub-satellite points from the latest cached public orbital elements. Positions are refreshed on demand.</p><div id="globe" role="img" aria-label="Interactive three-dimensional Earth showing satellite positions"><div id="globe-message">Loading 3D Earth…</div></div><p class="muted" id="globe-attribution">Map imagery © OpenStreetMap contributors. 3D globe powered by CesiumJS.</p></section>
+    <section class="panel"><div class="panel-heading"><div><p class="eyebrow">ORBITAL DATABASE</p><h2>Satellite catalogue</h2></div><button id="refresh-button">Refresh catalogue ↗</button></div><p class="muted">Search by satellite name, NORAD catalogue number or international designator.</p><label class="search-label" for="satellite-search">FILTER CATALOGUE</label><input id="satellite-search" type="search" placeholder="e.g. ISS, NOAA 19 or 25544" autocomplete="off"><div id="message" class="message" role="status">Checking local service…</div><div class="table-wrap"><table><thead><tr><th>OBJECT</th><th>NORAD ID</th><th>ORBITAL EPOCH (UTC)</th></tr></thead><tbody id="satellite-rows"><tr><td colspan="3">No catalogue loaded yet.</td></tr></tbody></table></div></section>
+    <section class="panel"><div class="panel-heading"><div><p class="eyebrow">OBSERVATION PLANNER</p><h2>Upcoming passes</h2></div><button class="secondary" id="passes-button">Calculate passes</button></div><p class="muted">Predictions require actual station coordinates in .env and a downloaded catalogue. Times are shown in your browser's local timezone.</p><div class="table-wrap"><table><thead><tr><th>SATELLITE</th><th>RISE</th><th>PEAK</th><th>SET</th><th></th></tr></thead><tbody id="pass-rows"><tr><td colspan="5">Configure station coordinates to begin.</td></tr></tbody></table></div></section>
+    <section class="panel" id="observatory"><div class="panel-heading"><div><p class="eyebrow">OBSERVATORY OPERATIONS / LOCAL SQLITE</p><h2>Observation sessions</h2></div><div class="button-row"><a class="button-link" href="/api/observations/export?format=csv">Export CSV</a><a class="button-link secondary-link" href="/api/observations/export?format=json">Export JSON</a></div></div><p class="muted">Schedule a satellite observation, record notes and update its progress. All records stay in the local ORBIT data directory.</p>
+      <form id="observation-form" class="observation-form">
+        <div class="form-grid"><label>Satellite name<input id="obs-name" required maxlength="200" placeholder="e.g. ISS (ZARYA)"></label><label>NORAD ID (optional)<input id="obs-norad" maxlength="20" placeholder="25544"></label><label>Scheduled start (your local time)<input id="obs-start" type="datetime-local" required></label><label>Scheduled end (your local time)<input id="obs-end" type="datetime-local" required></label></div>
+        <label>Observation notes<textarea id="obs-notes" rows="3" maxlength="10000" placeholder="Target, equipment, weather, expected signal…"></textarea></label>
+        <div class="form-actions"><p id="obs-message" class="message" role="status">Times are saved in UTC. Local database only.</p><button id="schedule-button" type="submit">＋ Schedule session</button></div>
+      </form>
+      <div class="history-heading"><h3>Session history</h3><label class="filter-label" for="status-filter">STATUS <select id="status-filter"><option value="">All sessions</option><option value="planned">Planned</option><option value="observing">Observing</option><option value="completed">Completed</option><option value="skipped">Skipped</option></select></label></div>
+      <div id="observation-list" class="observation-list"><p class="muted">No observation sessions yet.</p></div>
     </section>
-    <section class="panel">
-      <div class="panel-heading"><div><p class="eyebrow">ORBITAL DATABASE</p><h2>Satellite catalogue</h2></div><button id="refresh-button">Refresh catalogue ↗</button></div>
-      <p class="muted">Search by satellite name, NORAD catalogue number or international designator. Catalogue refresh uses CelesTrak; cached data remains available offline.</p>
-      <label class="search-label" for="satellite-search">FILTER CATALOGUE</label><input id="satellite-search" type="search" placeholder="e.g. ISS, NOAA 19 or 25544" autocomplete="off">
-      <div id="message" class="message" role="status">Checking local service…</div>
-      <div class="table-wrap"><table><thead><tr><th>OBJECT</th><th>NORAD ID</th><th>ORBITAL EPOCH (UTC)</th></tr></thead><tbody id="satellite-rows"><tr><td colspan="3">No catalogue loaded yet.</td></tr></tbody></table></div>
-    </section>
-    <section class="panel">
-      <div class="panel-heading"><div><p class="eyebrow">OBSERVATION PLANNER</p><h2>Upcoming passes</h2></div><button class="secondary" id="passes-button">Calculate passes</button></div>
-      <p class="muted">Predictions require actual station coordinates in .env and a downloaded catalogue. Times are UTC.</p>
-      <div class="table-wrap"><table><thead><tr><th>SATELLITE</th><th>RISE</th><th>PEAK</th><th>SET</th></tr></thead><tbody id="pass-rows"><tr><td colspan="4">Configure station coordinates to begin.</td></tr></tbody></table></div>
-    </section>
-    <footer><span>ORBIT v0.2.0 · Receive-first by design</span><a href="/api/docs">API documentation ↗</a></footer>
+    <footer><span>ORBIT v0.3.0 · Receive-first by design</span><a href="/api/docs">API documentation ↗</a></footer>
   </main>
-  <script src="https://cesium.com/downloads/cesiumjs/releases/1.125/Build/Cesium/Cesium.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.125/Build/Cesium/Cesium.js"></script><script src="/static/app.js"></script>
 </body>
 </html>
