@@ -151,7 +151,8 @@ class CaptureManager:
             "metadata_file": metadata_path.name,
             "actual_bytes": 0,
             "error": None,
-            "description": "Synthetic test data; not received from an antenna." if config["backend"] == "simulated" else "Raw unsigned 8-bit interleaved I/Q samples from RTL-SDR.",
+            "description": "Synthetic narrowband carrier plus noise; not received from an antenna." if config["backend"] == "simulated" else "Raw unsigned 8-bit interleaved I/Q samples from RTL-SDR.",
+            "simulator_profile": {"signal": "synthetic_narrowband_carrier", "offset_hz": int(config["sample_rate"] * 0.12), "noise": True} if config["backend"] == "simulated" else None,
         }
         with self._lock:
             if any(item["status"] in {"queued", "capturing"} for item in self._jobs.values()):
