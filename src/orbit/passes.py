@@ -9,7 +9,7 @@ from skyfield.api import EarthSatellite, load, wgs84
 
 
 def _satellite(record: dict[str, Any], timescale: Any) -> EarthSatellite:
-    return EarthSatellite.from_omm(timescale, record, name=record.get("OBJECT_NAME", "Unknown"))
+    return EarthSatellite.from_omm(timescale, record)
 
 
 def satellite_positions(records: list[dict[str, Any]], moment: datetime | None = None) -> list[dict[str, Any]]:
