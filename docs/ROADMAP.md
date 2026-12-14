@@ -37,7 +37,8 @@
 - [x] Dashboard controls for backend, centre frequency, sample rate, duration, and gain.
 - [x] Enforce capture duration, sample-rate, frequency, and file-size limits.
 - [ ] SatDump decoder profile integration and payload-specific decoding workflows.
-- [ ] Signal-quality analysis and waterfall/spectrum visualisation.
+- [x] Synthetic I/Q signal generation for hardware-free development.
+- [x] FFT spectrum and waterfall visualisation for completed recordings.
 - [ ] Link capture records to observation sessions.
 - [ ] Document antenna/feed suitability per satellite and band.
 
