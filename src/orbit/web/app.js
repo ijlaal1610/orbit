@@ -164,6 +164,10 @@ async function loadSdrCaptures() {
     title.append(name,state); card.appendChild(title);
     const details = document.createElement("p"); details.className = "muted"; details.textContent = `${capture.sample_rate.toLocaleString()} samples/s · ${capture.duration_seconds}s requested · ${(capture.actual_bytes / 1048576).toFixed(2)} MiB written`; card.appendChild(details);
     const description = document.createElement("p"); description.className = "observation-notes"; description.textContent = capture.description || ""; card.appendChild(description);
+    if (capture.status === "completed" || capture.status === "stopped") {
+      const analyse = document.createElement("button"); analyse.className = "tiny-button secondary"; analyse.textContent = "Analyse signal";
+      analyse.addEventListener("click", () => analyseSdrCapture(capture.id)); card.appendChild(analyse);
+    }
     if (capture.error) { const error = document.createElement("small"); error.className = "error"; error.textContent = capture.error; card.appendChild(error); }
     if (["completed","stopped"].includes(capture.status)) { const link = document.createElement("a"); link.className = "button-link"; link.href = `/api/sdr/captures/${encodeURIComponent(capture.id)}/download`; link.textContent = "Download raw I/Q"; card.appendChild(link); }
     host.appendChild(card);
@@ -197,3 +201,35 @@ $("sdr-form").addEventListener("submit", async (event) => {
   finally { button.disabled = false; }
 });
 scanSdrDevices(); loadSdrCaptures().catch((error) => { $("sdr-message").textContent = error.message; });
+
+
+function drawSpectrum(data) {
+  const canvas = $("sdr-spectrum"); const ctx = canvas.getContext("2d");
+  const values = data.spectrum_db; const min = Math.min(...values); const max = Math.max(...values);
+  ctx.clearRect(0,0,canvas.width,canvas.height); ctx.fillStyle = "#091321"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle = "#243a52"; ctx.lineWidth = 1;
+  for (let i=1;i<4;i++){const y=i*canvas.height/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke();}
+  ctx.beginPath(); ctx.strokeStyle = "#62d9e8"; ctx.lineWidth = 2;
+  values.forEach((value,index)=>{const x=index/(values.length-1)*canvas.width;const y=canvas.height-12-((value-min)/Math.max(max-min,1))*(canvas.height-28);if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}); ctx.stroke();
+  ctx.fillStyle = "#8ea1ba"; ctx.font = "11px monospace";
+  ctx.fillText("-Fs/2",8,canvas.height-5); ctx.fillText("0 Hz offset",canvas.width/2-32,canvas.height-5); ctx.fillText("+Fs/2",canvas.width-52,canvas.height-5);
+}
+
+function drawWaterfall(data) {
+  const canvas = $("sdr-waterfall"); const ctx = canvas.getContext("2d");
+  const rows = data.waterfall_db; const width = canvas.width / 256; const height = canvas.height / Math.max(rows.length,1);
+  const flat = rows.flat(); const min = Math.min(...flat); const max = Math.max(...flat);
+  ctx.clearRect(0,0,canvas.width,canvas.height); ctx.fillStyle = "#091321"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  rows.forEach((row,y)=>row.forEach((value,x)=>{const intensity=(value-min)/Math.max(max-min,1);const hue=240-intensity*205;ctx.fillStyle="hsl("+hue+",85%,"+(18+intensity*48)+"%)";ctx.fillRect(x*width,y*height,Math.ceil(width),Math.ceil(height)+1);}));
+}
+
+async function analyseSdrCapture(id) {
+  $("sdr-message").textContent = "Analysing recorded I/Q samples…";
+  try {
+    const data = await api("/api/sdr/captures/"+encodeURIComponent(id)+"/spectrum");
+    drawSpectrum(data); drawWaterfall(data);
+    $("sdr-analysis-note").textContent = data.note+" Centre: "+(data.centre_frequency_hz/1e6).toFixed(3)+" MHz · Sample rate: "+data.sample_rate.toLocaleString()+" S/s · FFT frames: "+data.frames+".";
+    $("sdr-message").textContent = "Signal analysis complete.";
+    $("sdr-spectrum").scrollIntoView({behavior:"smooth",block:"center"});
+  } catch(error) { $("sdr-message").textContent = error.message; }
+}
