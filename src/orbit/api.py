@@ -231,3 +231,13 @@ def sdr_capture_download(capture_id: str) -> FileResponse:
     except SDRException as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return FileResponse(path, media_type="application/octet-stream", filename=path.name)
+
+
+@app.get("/api/sdr/captures/{capture_id}/spectrum")
+def sdr_capture_spectrum(capture_id: str) -> dict:
+    try:
+        return sdr_manager.spectrum(capture_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Capture not found") from exc
+    except SDRException as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
