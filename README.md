@@ -4,7 +4,7 @@
 
 ORBIT is a staged engineering project that starts as a software-only satellite tracking workstation and can grow into a physical ground station. It is designed to reuse existing computers and antennas where practical, keep hardware optional, and make every capability explicit about its data source and limitations.
 
-> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, a synthetic signal simulator, and FFT spectrum/waterfall analysis. SatDump offline processing for real RTL-SDR recordings is integrated; curated decoder profiles and product ingestion are still planned. Motor control is not implemented.
+> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, a synthetic signal simulator, and FFT spectrum/waterfall analysis. SatDump offline processing for real RTL-SDR recordings is integrated, with initial NOAA APT and Meteor-M LRPT decoder profiles. Product ingestion and pipeline-specific parameter entry remain planned. Motor control is not implemented.
 
 ## Project goals
 
@@ -37,8 +37,8 @@ ORBIT is a staged engineering project that starts as a software-only satellite t
 | 1 | Local catalogue, pass prediction, API, dashboard | Complete foundation |
 | 1.1 | Search, current positions, interactive 3D globe | Implemented; validation ongoing |
 | 2 | SQLite observation planner, session history, notes, CSV/JSON export | Implemented; pass-to-session automation planned |
-| 3 | SDR discovery, bounded RTL-SDR IQ capture, synthetic simulator, capture history | Receive-only foundation implemented; decoding planned |
-| 3 | SDR integration and receive-only signal workflows | Planned |
+| 3 | SDR discovery, bounded RTL-SDR IQ capture, synthetic simulator, capture history | Receive-only foundation and initial offline decoder profiles implemented |
+| 3 | SatDump decoder profiles and offline receive processing | Initial profiles implemented |
 | 4 | Hardware abstraction and simulated azimuth/elevation mount | Planned |
 | 5 | Physical mount, encoders, limit switches, emergency stop | Planned |
 | 6 | Autonomous scheduling, fault handling, long-term observatory | Planned |
