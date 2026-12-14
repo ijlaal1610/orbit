@@ -799,6 +799,67 @@ $("autonomy-schedule-button").addEventListener("click", async () => {
 
 loadAutonomyProfile();
 
+function renderReceiverSegments(receiver) {
+  const host = $("receiver-segments");
+  host.replaceChildren();
+  const segments = Array.isArray(receiver.segments) ? receiver.segments : [];
+  const queue = Array.isArray(receiver.decoder_queue) ? receiver.decoder_queue : [];
+  const worker = receiver.decoder_worker || {};
+  const summary = document.createElement("div");
+  summary.className = "segment-summary";
+  summary.textContent = segments.length
+    ? segments.length + " segment(s) · " + queue.length + " decode job(s) · decoder " + (worker.state || "idle")
+    : "No segmented pass recorded yet.";
+  host.appendChild(summary);
+  if (!segments.length) {
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent = "Segment windows, capture gaps and decoder results will appear here during and after a pass.";
+    host.appendChild(note);
+    return;
+  }
+  const list = document.createElement("div");
+  list.className = "segment-list";
+  for (const segment of segments) {
+    const card = document.createElement("article");
+    card.className = "segment-item";
+    const heading = document.createElement("div");
+    heading.className = "segment-heading";
+    const title = document.createElement("strong");
+    title.textContent = "Segment " + (Number(segment.index) + 1);
+    const state = document.createElement("span");
+    state.className = "segment-state";
+    state.textContent = String(segment.status || "unknown").replaceAll("_", " ");
+    heading.append(title, state);
+    card.appendChild(heading);
+
+    const window = document.createElement("p");
+    window.className = "segment-window";
+    window.textContent = (segment.start_at ? fmt(segment.start_at) : "Start pending")
+      + " → " + (segment.end_at ? fmt(segment.end_at) : "End pending");
+    card.appendChild(window);
+
+    const details = [];
+    if (segment.duration_seconds !== undefined) details.push(segment.duration_seconds + " s planned");
+    if (segment.actual_bytes !== undefined) details.push(Number(segment.actual_bytes).toLocaleString() + " bytes");
+    if (segment.corrected_frequency_hz !== undefined) details.push((Number(segment.corrected_frequency_hz) / 1e6).toFixed(5) + " MHz");
+    if (segment.gap_before_seconds) details.push(segment.gap_before_seconds + " s inter-segment gap");
+    if (segment.decoder_status) details.push("decode " + segment.decoder_status);
+    if (Array.isArray(segment.products) && segment.products.length) details.push(segment.products.length + " product(s)");
+    const meta = document.createElement("small");
+    meta.textContent = details.join(" · ") || "Waiting for capture metadata";
+    card.appendChild(meta);
+    if (segment.error) {
+      const error = document.createElement("p");
+      error.className = "segment-error";
+      error.textContent = segment.error;
+      card.appendChild(error);
+    }
+    list.appendChild(card);
+  }
+  host.appendChild(list);
+}
+
 async function loadAutonomyStatus() {
   try {
     const status = await api("/api/autonomy/status");
@@ -810,6 +871,7 @@ async function loadAutonomyStatus() {
     const trackingText = tracking.state && tracking.state !== "idle" ? " · mount " + tracking.state + (tracking.satellite_name ? " · " + tracking.satellite_name : "") : "";
     const receiver = status.receiver || {};
     $("receiver-status").textContent = "Receiver: " + (receiver.state || "idle") + " · " + (receiver.message || "No receiver activity.");
+    renderReceiverSegments(receiver);
     $("autonomy-message").textContent = "Scheduler: " + status.state + " · " + (status.message || "") + details + trackingText + time;
   } catch (error) { $("autonomy-message").textContent = "Scheduler status unavailable: " + error.message; }
 }

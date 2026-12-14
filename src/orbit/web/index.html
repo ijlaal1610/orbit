@@ -65,6 +65,9 @@
         <label class="inline-check"><input id="receiver-enabled" type="checkbox"> Enable autonomous real SDR capture and supported SatDump decoding</label>
         <div class="form-actions"><button id="receiver-save-button" type="button" class="secondary">Save receiver profile</button><span class="message" id="receiver-message" role="status">Automatic reception disabled until configured.</span></div>
         <p class="message" id="receiver-status" role="status">Receiver status will appear here.</p>
+        <div class="segment-monitor" id="receiver-segments" aria-live="polite">
+          <p class="muted">Segment and decoder progress will appear when an autonomous pass begins.</p>
+        </div>
       </div>
       <label class="inline-check"><input id="autonomy-enabled" type="checkbox"> Enable autonomous mission scheduling (opt-in)</label>
       <div class="form-actions"><button id="autonomy-save-button" type="button">Save equipment profile</button><button id="autonomy-evaluate-button" type="button" class="secondary">Evaluate next 48 hours</button><button id="autonomy-schedule-button" type="button" disabled>Schedule compatible missions</button></div>
