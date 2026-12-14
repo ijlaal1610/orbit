@@ -36,7 +36,7 @@ ORBIT is a staged engineering project that starts as a software-only satellite t
 | 0 | Requirements, architecture, safety model | Foundation |
 | 1 | Local catalogue, pass prediction, API, dashboard | Complete foundation |
 | 1.1 | Search, current positions, interactive 3D globe | Implemented; validation ongoing |
-| 2 | SQLite observation planner, session history, notes, CSV/JSON export | Implemented; pass-to-session automation planned |
+| 2 | SQLite observation planner, session history, notes, CSV/JSON export | Implemented; reviewed pass-to-session scheduling available |
 | 3 | SDR discovery, bounded RTL-SDR IQ capture, synthetic simulator, capture history | Receive-only foundation and initial offline decoder profiles implemented |
 | 3 | SatDump decoder profiles and offline receive processing | Initial profiles implemented |
 | 4 | Hardware abstraction and simulated azimuth/elevation mount | Planned |
