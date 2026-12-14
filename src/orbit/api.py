@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
@@ -204,6 +205,8 @@ def observation_asset_link(observation_id: int, payload: dict) -> dict:
     asset_type = str(payload.get("asset_type", "")).strip()
     asset_id = str(payload.get("asset_id", "")).strip()
     relative_path = payload.get("relative_path")
+    if not re.fullmatch(r"[a-f0-9]{12}", asset_id):
+        raise HTTPException(status_code=422, detail="asset_id must be a 12-character hexadecimal identifier")
     try:
         if asset_type == "capture":
             capture = sdr_manager.get(asset_id)
