@@ -24,9 +24,27 @@ async function api(path, options = {}) {
 }
 
 
+async function loadMountTracking() {
+  try {
+    const data = await api("/api/mount/tracking");
+    $("mount-track-button").disabled = false;
+    $("mount-track-stop-button").disabled = !data.active;
+    if (data.active) {
+      $("mount-track-norad").value = data.satellite.norad_id;
+      $("mount-track-message").textContent = "Tracking " + data.satellite.name + " · NORAD " + data.satellite.norad_id;
+      $("mount-track-details").textContent = "Current look angle: azimuth " + data.pointing.azimuth_deg.toFixed(2) + "°, elevation " + data.pointing.elevation_deg.toFixed(2) + "° · range " + data.pointing.range_km.toFixed(1) + " km · orbital epoch " + data.orbital_epoch + ".";
+    } else if (data.reason) {
+      $("mount-track-message").textContent = data.reason;
+    } else {
+      $("mount-track-message").textContent = "No satellite tracking session active.";
+    }
+  } catch (error) { $("mount-track-message").textContent = error.message; }
+}
+
 async function loadMountStatus() {
   try {
     const data = await api("/api/mount/status");
+    await loadMountTracking();
     $("mount-azimuth").textContent = data.position.azimuth_deg.toFixed(1) + "°";
     $("mount-elevation").textContent = data.position.elevation_deg.toFixed(1) + "°";
     $("mount-azimuth-target").textContent = "Target " + data.target.azimuth_deg.toFixed(1) + "°";
@@ -60,8 +78,24 @@ function initMountControls() {
   $("mount-stop-button").addEventListener("click", () => mountAction("/api/mount/stop"));
   $("mount-estop-button").addEventListener("click", () => mountAction("/api/mount/emergency-stop"));
   $("mount-reset-button").addEventListener("click", () => mountAction("/api/mount/reset"));
+  $("mount-track-button").addEventListener("click", async () => {
+    const norad_id = $("mount-track-norad").value.trim();
+    $("mount-track-message").textContent = "Calculating satellite look angle…";
+    $("mount-track-button").disabled = true;
+    try {
+      const data = await api("/api/mount/track", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({norad_id})});
+      $("mount-track-message").textContent = "Tracking started for " + data.satellite.name + ".";
+      await loadMountTracking();
+    } catch (error) { $("mount-track-message").textContent = error.message; }
+    finally { $("mount-track-button").disabled = false; }
+  });
+  $("mount-track-stop-button").addEventListener("click", async () => {
+    try { await api("/api/mount/tracking/stop", {method:"POST"}); $("mount-track-message").textContent = "Satellite tracking stopped."; }
+    catch (error) { $("mount-track-message").textContent = error.message; }
+    await loadMountStatus();
+  });
   loadMountStatus();
-  window.setInterval(loadMountStatus, 500);
+  window.setInterval(loadMountStatus, 1000);
 }
 
 async function loadStatus() {

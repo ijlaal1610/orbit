@@ -28,12 +28,14 @@ from orbit.observations import (
     update_observation,
 )
 from orbit.passes import predict_passes, satellite_positions
+from orbit.tracking import SatelliteTracker
 from orbit.sdr import CaptureManager, SDRException, discover_devices
 from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles
 from orbit.satdump_products import list_products, resolve_image_product
 
 settings = Settings.from_env()
 mount_simulator = MountSimulator.from_env()
+satellite_tracker = SatelliteTracker(mount_simulator)
 app = FastAPI(
     title="ORBIT Ground Station API",
     description="Receive-first satellite tracking and observation planning platform.",
@@ -432,6 +434,37 @@ def satdump_job_product_image(job_id: str, relative_path: str) -> FileResponse:
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Product not found") from exc
     return FileResponse(path, media_type=media_type, filename=path.name)
+
+
+
+@app.post("/api/mount/track")
+def mount_track(payload: dict) -> dict:
+    if not settings.station_configured:
+        raise HTTPException(status_code=409, detail="Configure station coordinates before satellite tracking.")
+    norad_id = str(payload.get("norad_id", "")).strip()
+    if not norad_id.isdigit():
+        raise HTTPException(status_code=422, detail="norad_id must be a numeric catalogue ID")
+    catalogue = load_catalogue(settings.data_dir)
+    record = next((item for item in catalogue.get("satellites", []) if str(item.get("NORAD_CAT_ID")) == norad_id), None)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Satellite not found in cached catalogue. Refresh it first.")
+    try:
+        return satellite_tracker.start(record, settings.latitude, settings.longitude, settings.elevation_m)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/mount/tracking")
+def mount_tracking_status() -> dict:
+    try:
+        return satellite_tracker.update(settings.latitude, settings.longitude, settings.elevation_m)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/mount/tracking/stop")
+def mount_tracking_stop() -> dict:
+    return satellite_tracker.stop()
 
 
 @app.get("/api/mount/status")

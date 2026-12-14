@@ -128,11 +128,13 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Software-only mount simulator
 
-The motorised development path includes a software-only azimuth/elevation simulator. It models shortest-path azimuth slews, independent axis rates, configurable elevation soft limits, live position estimates, a normal stop, and a latched emergency stop. It does not connect to GPIO, serial, USB, motor drivers, or a physical antenna mount.
+The motorised development path includes a software-only azimuth/elevation simulator and live satellite pass tracking from cached orbital elements. It models shortest-path azimuth slews, independent axis rates, configurable elevation soft limits, live position estimates, a normal stop, and a latched emergency stop. It does not connect to GPIO, serial, USB, motor drivers, or a physical antenna mount.
 
 Optional settings: `ORBIT_MOUNT_ELEVATION_MIN_DEG` (default `0`), `ORBIT_MOUNT_ELEVATION_MAX_DEG` (default `90`), `ORBIT_MOUNT_AZIMUTH_RATE_DPS` (default `5`), and `ORBIT_MOUNT_ELEVATION_RATE_DPS` (default `3`). Azimuth is modelled as a full 0–360° wrap axis. These are simulation settings, not certified physical travel limits.
 
-API: `GET /api/mount/status`, `POST /api/mount/move`, `POST /api/mount/stop`, `POST /api/mount/emergency-stop`, and `POST /api/mount/reset`.
+Enter a NORAD ID in the mount panel to track a satellite currently above the local horizon. ORBIT recalculates its topocentric azimuth/elevation on each dashboard poll and updates the simulated mount target. Tracking stops safely if the satellite drops below the horizon, exceeds configured elevation limits, or the operator stops it. This is a software simulation and does not drive physical hardware.
+
+API: `POST /api/mount/track`, `GET /api/mount/tracking`, `POST /api/mount/tracking/stop`, `GET /api/mount/status`, `POST /api/mount/move`, `POST /api/mount/stop`, `POST /api/mount/emergency-stop`, and `POST /api/mount/reset`.
 
 ## Legal and safety
 

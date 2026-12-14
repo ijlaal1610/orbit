@@ -58,7 +58,8 @@
 - [x] Add stop and latched emergency-stop interlocks.
 - [x] Expose mount status and controls through the API and dashboard.
 - [x] Verify mount motion and safety behaviour with deterministic tests.
-- [ ] Add pass-to-pointing conversion and simulated satellite tracking.
+- [x] Convert current satellite topocentric positions to azimuth/elevation pointing.
+- [x] Simulate continuous satellite tracking through dashboard polling, with horizon and soft-limit checks.
 - [ ] Add collision-envelope model, telemetry heartbeat and fault injection.
 
 ## Phase 5 — Physical mount
