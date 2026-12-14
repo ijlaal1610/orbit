@@ -12,6 +12,35 @@ def _satellite(record: dict[str, Any], timescale: Any) -> EarthSatellite:
     return EarthSatellite.from_omm(timescale, record, name=record.get("OBJECT_NAME", "Unknown"))
 
 
+def satellite_positions(
+    records: list[dict[str, Any]],
+    moment: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Calculate current geographic sub-satellite points from OMM records."""
+    moment = moment or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        raise ValueError("moment must be timezone-aware")
+    ts = load.timescale()
+    sky_time = ts.from_datetime(moment.astimezone(timezone.utc))
+    timestamp = moment.astimezone(timezone.utc).isoformat()
+    results: list[dict[str, Any]] = []
+    for record in records:
+        try:
+            satellite = _satellite(record, ts)
+            subpoint = satellite.at(sky_time).subpoint()
+            results.append({
+                "name": record.get("OBJECT_NAME", "Unknown"),
+                "norad_id": str(record.get("NORAD_CAT_ID", "")),
+                "latitude": round(subpoint.latitude.degrees, 4),
+                "longitude": round(subpoint.longitude.degrees, 4),
+                "altitude_km": round(subpoint.elevation.km, 2),
+                "timestamp": timestamp,
+            })
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return results
+
+
 def predict_passes(
     records: list[dict[str, Any]],
     latitude: float,
