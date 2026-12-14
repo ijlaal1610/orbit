@@ -80,6 +80,7 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 - `POST /api/sdr/captures` — start a bounded receive-only IQ capture (simulator or RTL-SDR).
 - `GET /api/sdr/captures/{id}` — inspect capture status.
 - `POST /api/sdr/captures/{id}/stop` — stop an active capture.
+- `GET /api/sdr/captures/{id}/spectrum` — calculate FFT spectrum and waterfall bins from a recording.
 - `GET /api/sdr/captures/{id}/download` — download raw IQ bytes.
 - `GET /api/docs` — interactive OpenAPI documentation.
 
