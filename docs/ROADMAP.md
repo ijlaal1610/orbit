@@ -74,11 +74,11 @@
 ## Phase 6 — Autonomous observatory
 - [x] Predict upcoming passes and rank compatible receive opportunities.
 - [x] Schedule only compatible receive missions with duplicate prevention.
-- [ ] Verify mount, weather, power, and data freshness before a pass.
+- [x] Verify orbital catalogue freshness, station coordinates, equipment profile, and signal compatibility before simulated tracking.\n- [ ] Verify physical mount, weather, and power before a real pass.
 - [ ] Abort safely on faults or unsafe weather.
 - [x] Preserve orbital epoch and CelesTrak provenance in scheduled sessions.
 - [ ] Record detailed autonomous selection/rejection decision logs.
-- [ ] Provide manual override at all times.
+- [x] Provide manual override and emergency-stop priority in the simulator.\n- [ ] Commission physical manual override and hardwired emergency stop.
 
 ## Non-goals unless separately authorized and designed
 - Satellite uplinks or transmission.

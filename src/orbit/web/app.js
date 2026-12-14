@@ -780,7 +780,9 @@ async function loadAutonomyStatus() {
     const details = status.created_count !== undefined
       ? " · " + status.created_count + " new / " + (status.duplicate_count || 0) + " duplicate missions"
       : "";
-    $("autonomy-message").textContent = "Scheduler: " + status.state + " · " + (status.message || "") + details + time;
+    const tracking = status.tracking || {};
+    const trackingText = tracking.state && tracking.state !== "idle" ? " · mount " + tracking.state + (tracking.satellite_name ? " · " + tracking.satellite_name : "") : "";
+    $("autonomy-message").textContent = "Scheduler: " + status.state + " · " + (status.message || "") + details + trackingText + time;
   } catch (error) { $("autonomy-message").textContent = "Scheduler status unavailable: " + error.message; }
 }
 loadAutonomyStatus();

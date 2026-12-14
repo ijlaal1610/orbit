@@ -88,3 +88,8 @@ All internal timestamps are timezone-aware UTC. The dashboard may display local 
 The autonomy planner combines cached orbital elements, an operator-curated signal catalogue keyed by NORAD ID, and a station equipment profile. The profile expresses antenna and receiver frequency ranges plus supported modulation and polarization. A candidate is eligible only when at least one declared satellite signal matches every configured constraint. Missing signal metadata is treated as incompatible.
 
 The planner predicts passes with Skyfield, computes culmination pointing, ranks eligible opportunities, and can create deduplicated observation sessions. Autonomy is opt-in. The opt-in background scheduler checks every five minutes, refreshes CelesTrak data after six hours, and refuses autonomous scheduling when the orbital cache is older than 24 hours. Automatic SDR capture and unattended physical mount tracking remain later milestones. No transmit path is present.
+
+
+## Scheduled-pass tracking controller
+
+A one-second controller loop observes planned mission windows. It starts the software mount tracker only when autonomy is enabled, the station coordinates and equipment profile are configured, the orbital cache is fresh, a scheduled satellite exists, and at least one verified signal matches the station's antenna and receiver. It stops at the end of the window or when visibility, catalogue freshness, or safety conditions fail. Manual movement, manual tracking, stop, and emergency stop override autonomous control. The controller reports simulation state only; it does not start SDR capture or control physical hardware.

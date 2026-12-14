@@ -521,7 +521,7 @@ def satdump_job_product_image(job_id: str, relative_path: str) -> FileResponse:
 @app.get("/api/autonomy/status")
 def autonomy_status() -> dict:
     """Return the latest unattended scheduler cycle summary."""
-    return load_autonomy_status(settings.data_dir)
+    return {**load_autonomy_status(settings.data_dir), "tracking": autonomous_controller.status()}
 
 
 @app.get("/api/autonomy/profile")
