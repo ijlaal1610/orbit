@@ -23,6 +23,47 @@ async function api(path, options = {}) {
   return data;
 }
 
+
+async function loadMountStatus() {
+  try {
+    const data = await api("/api/mount/status");
+    $("mount-azimuth").textContent = data.position.azimuth_deg.toFixed(1) + "°";
+    $("mount-elevation").textContent = data.position.elevation_deg.toFixed(1) + "°";
+    $("mount-azimuth-target").textContent = "Target " + data.target.azimuth_deg.toFixed(1) + "°";
+    $("mount-elevation-target").textContent = "Target " + data.target.elevation_deg.toFixed(1) + "°";
+    $("mount-state").textContent = data.state.replaceAll("_"," ").toUpperCase();
+    $("mount-eta").textContent = data.state === "moving" ? data.estimated_seconds_remaining.toFixed(1) + " s remaining" : "No movement";
+    $("mount-safety-note").textContent = data.notice;
+    $("mount-limits").textContent = "Soft limits: azimuth " + data.limits.azimuth_min_deg + "°–" + data.limits.azimuth_max_deg + "° · elevation " + data.limits.elevation_min_deg + "°–" + data.limits.elevation_max_deg + "° · slew rates " + data.rates.azimuth_deg_per_second + "°/s azimuth, " + data.rates.elevation_deg_per_second + "°/s elevation.";
+    $("mount-estop-button").disabled = data.emergency_stop;
+    $("mount-reset-button").disabled = !data.emergency_stop;
+    $("mount-move-button").disabled = data.emergency_stop;
+    $("mount-stop-button").disabled = data.state !== "moving";
+  } catch (error) { $("mount-message").textContent = "Simulator unavailable: " + error.message; }
+}
+
+async function mountAction(path, payload) {
+  $("mount-message").textContent = "Sending simulator command…";
+  for (const id of ["mount-move-button","mount-stop-button","mount-estop-button","mount-reset-button"]) $(id).disabled = true;
+  try {
+    const data = await api(path, {method:"POST",headers:payload ? {"Content-Type":"application/json"} : {},body:payload ? JSON.stringify(payload) : undefined});
+    $("mount-message").textContent = data.state.replaceAll("_"," ") + (data.emergency_stop ? " · emergency stop latched" : "");
+  } catch (error) { $("mount-message").textContent = error.message; }
+  await loadMountStatus();
+}
+
+function initMountControls() {
+  $("mount-move-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    mountAction("/api/mount/move", {azimuth_deg:Number($("mount-target-azimuth").value),elevation_deg:Number($("mount-target-elevation").value)});
+  });
+  $("mount-stop-button").addEventListener("click", () => mountAction("/api/mount/stop"));
+  $("mount-estop-button").addEventListener("click", () => mountAction("/api/mount/emergency-stop"));
+  $("mount-reset-button").addEventListener("click", () => mountAction("/api/mount/reset"));
+  loadMountStatus();
+  window.setInterval(loadMountStatus, 500);
+}
+
 async function loadStatus() {
   try {
     const [health, station] = await Promise.all([api("/api/health"), api("/api/station")]);
@@ -584,6 +625,7 @@ $("satdump-form").addEventListener("submit", async (event) => {
   } catch (error) { $("satdump-message").textContent = error.message; }
   finally { button.disabled = false; loadSatdumpStatus(); }
 });
+initMountControls();
 loadSatdumpProfiles().catch((error) => { $("satdump-message").textContent = error.message; }); loadSatdumpStatus(); loadSatdumpJobs().catch((error) => { $("satdump-message").textContent = error.message; });
 
 

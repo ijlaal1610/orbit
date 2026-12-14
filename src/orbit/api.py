@@ -17,6 +17,8 @@ from orbit.observations import (
     create_observations_from_passes,
     export_observations,
     get_observation_intelligence,
+    MountSafetyError,
+    MountSimulator,
     initialise_database,
     list_observations,
     link_observation_asset,
@@ -31,6 +33,7 @@ from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile,
 from orbit.satdump_products import list_products, resolve_image_product
 
 settings = Settings.from_env()
+mount_simulator = MountSimulator.from_env()
 app = FastAPI(
     title="ORBIT Ground Station API",
     description="Receive-first satellite tracking and observation planning platform.",
@@ -429,3 +432,31 @@ def satdump_job_product_image(job_id: str, relative_path: str) -> FileResponse:
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Product not found") from exc
     return FileResponse(path, media_type=media_type, filename=path.name)
+
+
+@app.get("/api/mount/status")
+def mount_status() -> dict:
+    return mount_simulator.status()
+
+
+@app.post("/api/mount/move")
+def mount_move(payload: dict) -> dict:
+    try:
+        return mount_simulator.move(payload.get("azimuth_deg"), payload.get("elevation_deg"))
+    except MountSafetyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/mount/stop")
+def mount_stop() -> dict:
+    return mount_simulator.stop()
+
+
+@app.post("/api/mount/emergency-stop")
+def mount_emergency_stop() -> dict:
+    return mount_simulator.stop(emergency=True)
+
+
+@app.post("/api/mount/reset")
+def mount_reset() -> dict:
+    return mount_simulator.reset_emergency_stop()

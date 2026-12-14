@@ -52,11 +52,14 @@
 - [ ] Document antenna/feed suitability per satellite and band.
 
 ## Phase 4 — Hardware simulation
-- [ ] Azimuth/elevation simulator.
-- [ ] Motion planner and coordinate transforms.
-- [ ] Soft limits and collision-envelope model.
-- [ ] Telemetry protocol and heartbeat.
-- [ ] Fault injection tests.
+- [x] Add software-only azimuth/elevation state and coordinate transforms.
+- [x] Simulate independent axis slew rates and shortest-path azimuth movement.
+- [x] Add configurable elevation soft limits and target validation.
+- [x] Add stop and latched emergency-stop interlocks.
+- [x] Expose mount status and controls through the API and dashboard.
+- [x] Verify mount motion and safety behaviour with deterministic tests.
+- [ ] Add pass-to-pointing conversion and simulated satellite tracking.
+- [ ] Add collision-envelope model, telemetry heartbeat and fault injection.
 
 ## Phase 5 — Physical mount
 - [ ] Measure dish and mount geometry.

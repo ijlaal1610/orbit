@@ -126,6 +126,14 @@ pytest
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
+## Software-only mount simulator
+
+The motorised development path includes a software-only azimuth/elevation simulator. It models shortest-path azimuth slews, independent axis rates, configurable elevation soft limits, live position estimates, a normal stop, and a latched emergency stop. It does not connect to GPIO, serial, USB, motor drivers, or a physical antenna mount.
+
+Optional settings: `ORBIT_MOUNT_ELEVATION_MIN_DEG` (default `0`), `ORBIT_MOUNT_ELEVATION_MAX_DEG` (default `90`), `ORBIT_MOUNT_AZIMUTH_RATE_DPS` (default `5`), and `ORBIT_MOUNT_ELEVATION_RATE_DPS` (default `3`). Azimuth is modelled as a full 0–360° wrap axis. These are simulation settings, not certified physical travel limits.
+
+API: `GET /api/mount/status`, `POST /api/mount/move`, `POST /api/mount/stop`, `POST /api/mount/emergency-stop`, and `POST /api/mount/reset`.
+
 ## Legal and safety
 
 Use only receive-only workflows unless you have verified the applicable authorizations and operating conditions. Radio transmission, satellite uplinks, frequency use, and amateur-radio operation are regulated and depend on the service and equipment. See [docs/SAFETY.md](docs/SAFETY.md).
