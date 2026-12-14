@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 
 from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue, catalogue_is_stale, catalogue_is_fresh
-from orbit.autonomy import (AutonomyError, evaluate_opportunities, load_equipment_profile, load_signal_catalogue, save_equipment_profile, save_signal_catalogue, schedule_opportunities, run_autonomy_cycle, load_autonomy_status, load_operator_signal_catalogue, refresh_satnogs_signals, satnogs_catalogue_is_stale)
+from orbit.autonomy import (AutonomyError, evaluate_opportunities, load_equipment_profile, load_signal_catalogue, save_equipment_profile, save_signal_catalogue, schedule_opportunities, run_autonomy_cycle, load_autonomy_status, load_operator_signal_catalogue, refresh_satnogs_signals, satnogs_catalogue_is_stale, load_receiver_profile, save_receiver_profile)
 from orbit.config import Settings
 from orbit.observations import (
     create_observation,
@@ -35,6 +35,7 @@ from orbit.observations import (
 from orbit.passes import predict_passes, satellite_positions
 from orbit.tracking import SatelliteTracker
 from orbit.controller import AutonomousMissionController
+from orbit.receiver import ReceiverAutomation
 from orbit.sdr import CaptureManager, SDRException, discover_devices
 from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles
 from orbit.satdump_products import list_products, resolve_image_product
@@ -42,7 +43,6 @@ from orbit.satdump_products import list_products, resolve_image_product
 settings = Settings.from_env()
 mount_simulator = MountSimulator.from_env()
 satellite_tracker = SatelliteTracker(mount_simulator)
-autonomous_controller = AutonomousMissionController(satellite_tracker, settings.data_dir)
 app = FastAPI(
     title="ORBIT Ground Station API",
     description="Receive-first satellite tracking and observation planning platform.",
@@ -54,6 +54,8 @@ app = FastAPI(
 WEB_DIR = Path(__file__).parent / "web"
 sdr_manager = CaptureManager(settings.data_dir)
 satdump_manager = SatDumpManager(settings.data_dir)
+receiver_automation = ReceiverAutomation(settings.data_dir, sdr_manager, satdump_manager)
+autonomous_controller = AutonomousMissionController(satellite_tracker, settings.data_dir, receiver_automation)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
@@ -526,7 +528,9 @@ def satdump_job_product_image(job_id: str, relative_path: str) -> FileResponse:
 @app.get("/api/autonomy/status")
 def autonomy_status() -> dict:
     """Return the latest unattended scheduler cycle summary."""
-    return {**load_autonomy_status(settings.data_dir), "tracking": autonomous_controller.status()}
+    return {**load_autonomy_status(settings.data_dir),
+            "tracking": autonomous_controller.status(),
+            "receiver": receiver_automation.status()}
 
 
 @app.get("/api/autonomy/profile")
@@ -539,6 +543,19 @@ def autonomy_profile() -> dict:
 def autonomy_profile_update(payload: dict) -> dict:
     try:
         return save_equipment_profile(settings.data_dir, payload)
+    except AutonomyError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/autonomy/receiver")
+def autonomy_receiver_profile() -> dict:
+    return load_receiver_profile(settings.data_dir)
+
+
+@app.put("/api/autonomy/receiver")
+def autonomy_receiver_profile_update(payload: dict) -> dict:
+    try:
+        return save_receiver_profile(settings.data_dir, payload)
     except AutonomyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
