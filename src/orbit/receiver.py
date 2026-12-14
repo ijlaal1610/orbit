@@ -60,6 +60,10 @@ class ReceiverAutomation:
         self._observation_id: int | None = None
         self._capture_id: str | None = None
         self._satdump_job_id: str | None = None
+        self._decoder_profile_id: str | None = None
+        self._decoder_parameters: dict[str, Any] = {}
+        self._capture_truncated = False
+        self._last_completed_observation_id: int | None = None
         self._status: dict[str, Any] = self._load_status()
 
     def _load_status(self) -> dict[str, Any]:
@@ -100,6 +104,8 @@ class ReceiverAutomation:
                 return dict(self._status)
 
             observation_id = int(mission["id"])
+            if self._last_completed_observation_id == observation_id:
+                return dict(self._status)
             if self._observation_id is not None and self._observation_id != observation_id:
                 if self._capture_id:
                     self.stop("Mission changed while a receiver job was active.")
@@ -208,11 +214,13 @@ class ReceiverAutomation:
             else:
                 self._status.update({"state": "capture_complete_no_decoder",
                     "message": "Capture saved. No supported automatic decoder profile matches this signal."})
+                self._last_completed_observation_id = int(mission["id"])
             self._status["capture"] = capture
             self._capture_id = None
         elif capture.get("status") in {"failed", "stopped"}:
             self._status.update({"state": capture["status"], "capture": capture,
                 "message": capture.get("error") or "Capture ended before normal completion."})
+            self._last_completed_observation_id = int(mission["id"])
             self._capture_id = None
         self._save_status()
         return dict(self._status)
@@ -231,6 +239,7 @@ class ReceiverAutomation:
             self._status.update({"state": "decoded" if job.get("status") == "completed" else "decode_failed",
                                  "satdump_job": job,
                                  "message": "SatDump processing completed." if job.get("status") == "completed" else job.get("error", "SatDump processing failed.")})
+            self._last_completed_observation_id = self._observation_id
             if job.get("status") == "completed":
                 try:
                     for product in list_products(self.satdump_manager.job_dir, self._satdump_job_id):
@@ -249,6 +258,8 @@ class ReceiverAutomation:
                 except KeyError:
                     pass
             self._status.update({"state": "stopped", "message": reason})
+            if self._observation_id is not None:
+                self._last_completed_observation_id = self._observation_id
             self._capture_id = None
             self._save_status()
             return dict(self._status)
