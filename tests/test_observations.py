@@ -73,7 +73,7 @@ def test_link_capture_and_satdump_product_to_observation(tmp_path):
     observation = create_observation(tmp_path, sample_payload())
     capture = link_observation_asset(tmp_path, observation["id"], "capture", "a1b2c3d4e5f6")
     product = link_observation_asset(
-        tmp_path, observation["id"], "product", "0a1b2c3d4e5f6a", "images/weather.png"
+        tmp_path, observation["id"], "product", "0a1b2c3d4e5f", "images/weather.png"
     )
 
     assert capture["asset_type"] == "capture"
