@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 MIN_FREQUENCY_HZ = 1_000_000
 MAX_FREQUENCY_HZ = 6_000_000_000
 MIN_SAMPLE_RATE = 250_000
@@ -282,3 +284,42 @@ class CaptureManager:
         if path.parent != self.capture_dir.resolve() or not path.is_file():
             raise SDRException("Capture file is unavailable")
         return path
+
+
+    def spectrum(self, capture_id: str) -> dict[str, Any]:
+        """Return averaged spectrum and waterfall bins from a completed IQ capture."""
+        record = self.get(capture_id)
+        path = self.file_path(capture_id)
+        if record["actual_bytes"] < 8192:
+            raise SDRException("Capture is too short for spectrum analysis")
+        raw = np.fromfile(path, dtype=np.uint8, count=min(record["actual_bytes"], 2 * 1024 * 1024))
+        raw = raw[: len(raw) - (len(raw) % 2)]
+        if len(raw) < 8192:
+            raise SDRException("Capture does not contain enough I/Q samples")
+        iq = ((raw[0::2].astype(np.float32) - 127.5) + 1j * (raw[1::2].astype(np.float32) - 127.5)) / 128.0
+        nfft = 4096
+        rows = []
+        window = np.hanning(nfft).astype(np.float32)
+        for start in range(0, min(len(iq) - nfft + 1, nfft * 64), nfft):
+            segment = iq[start:start + nfft] * window
+            power = np.abs(np.fft.fftshift(np.fft.fft(segment))) ** 2
+            db = 10 * np.log10(power / max(float(np.sum(window ** 2)), 1e-12) + 1e-12)
+            reduced = db.reshape(256, 16).mean(axis=1)
+            rows.append(np.round(reduced, 1).tolist())
+        if not rows:
+            raise SDRException("No complete FFT frames were available")
+        average = np.mean(np.asarray(rows, dtype=np.float32), axis=0)
+        offsets = np.fft.fftshift(np.fft.fftfreq(nfft, d=1 / record["sample_rate"]))
+        reduced_offsets = offsets.reshape(256, 16).mean(axis=1)
+        return {
+            "capture_id": capture_id,
+            "backend": record["backend"],
+            "simulated": record["backend"] == "simulated",
+            "centre_frequency_hz": record["frequency_hz"],
+            "sample_rate": record["sample_rate"],
+            "frequency_offsets_hz": np.round(reduced_offsets, 1).tolist(),
+            "spectrum_db": np.round(average, 1).tolist(),
+            "waterfall_db": rows[-64:],
+            "frames": len(rows),
+            "note": "Synthetic signal analysis; not RF evidence." if record["backend"] == "simulated" else "Computed from recorded receiver I/Q samples.",
+        }
