@@ -1,0 +1,200 @@
+"""Compatibility-aware autonomous mission planning for ORBIT.
+
+This module plans receive-only opportunities. It never assumes that orbital
+catalogue records contain radio frequencies; signal metadata must be curated
+separately and station hardware capabilities must be configured explicitly.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from orbit.passes import predict_passes
+
+
+class AutonomyError(ValueError):
+    """Invalid equipment, signal metadata, or mission-planning configuration."""
+
+
+def _read_json(path: Path, default: dict) -> dict:
+    if not path.exists():
+        return default
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise AutonomyError(f"Unable to read {path.name}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise AutonomyError(f"{path.name} must contain a JSON object")
+    return value
+
+
+def load_equipment_profile(data_dir: Path) -> dict[str, Any]:
+    return _read_json(data_dir / "equipment_profile.json", {
+        "configured": False, "enabled": False, "antenna_bands_hz": [],
+        "receiver_bands_hz": [], "modulations": [], "polarizations": [],
+        "minimum_elevation_deg": 10, "maximum_missions_per_run": 20,
+        "profile_name": "Unconfigured receive station",
+    })
+
+
+def save_equipment_profile(data_dir: Path, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise AutonomyError("Profile must be a JSON object")
+    bands = {}
+    for field in ("antenna_bands_hz", "receiver_bands_hz"):
+        values = payload.get(field, [])
+        if not isinstance(values, list) or len(values) > 32:
+            raise AutonomyError(f"{field} must be a list of at most 32 frequency bands")
+        clean = []
+        for band in values:
+            if not isinstance(band, dict):
+                raise AutonomyError(f"Each {field} entry must be an object")
+            low, high = band.get("min"), band.get("max")
+            if isinstance(low, bool) or isinstance(high, bool) or not isinstance(low, (int, float)) or not isinstance(high, (int, float)) or low <= 0 or high < low:
+                raise AutonomyError(f"{field} entries require positive min and max Hz, with max >= min")
+            clean.append({"min": float(low), "max": float(high)})
+        bands[field] = clean
+    for field in ("modulations", "polarizations"):
+        values = payload.get(field, [])
+        if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() or len(v) > 40 for v in values):
+            raise AutonomyError(f"{field} must be a list of non-empty strings")
+    minimum = payload.get("minimum_elevation_deg", 10)
+    maximum = payload.get("maximum_missions_per_run", 20)
+    if isinstance(minimum, bool) or not isinstance(minimum, (int, float)) or not 0 <= minimum <= 90:
+        raise AutonomyError("minimum_elevation_deg must be between 0 and 90")
+    if isinstance(maximum, bool) or not isinstance(maximum, int) or not 1 <= maximum <= 100:
+        raise AutonomyError("maximum_missions_per_run must be between 1 and 100")
+    result = {
+        "configured": bool(bands["antenna_bands_hz"] and bands["receiver_bands_hz"]),
+        "enabled": bool(payload.get("enabled", False)),
+        "profile_name": str(payload.get("profile_name", "Receive station"))[:100],
+        **bands,
+        "modulations": sorted({v.strip().upper() for v in payload.get("modulations", [])}),
+        "polarizations": sorted({v.strip().upper() for v in payload.get("polarizations", [])}),
+        "minimum_elevation_deg": float(minimum),
+        "maximum_missions_per_run": maximum,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "receive_only",
+    }
+    data_dir.mkdir(parents=True, exist_ok=True)
+    target = data_dir / "equipment_profile.json"
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    temporary.replace(target)
+    return result
+
+
+def load_signal_catalogue(data_dir: Path) -> dict[str, Any]:
+    return _read_json(data_dir / "signal_catalogue.json", {"source": "operator-curated", "satellites": {}})
+
+
+def save_signal_catalogue(data_dir: Path, payload: dict[str, Any]) -> dict[str, Any]:
+    satellites = payload.get("satellites") if isinstance(payload, dict) else None
+    if not isinstance(satellites, dict) or len(satellites) > 5000:
+        raise AutonomyError("satellites must be an object keyed by NORAD catalogue ID")
+    clean: dict[str, list[dict[str, Any]]] = {}
+    for norad, signals in satellites.items():
+        if not str(norad).isdigit() or not isinstance(signals, list) or len(signals) > 20:
+            raise AutonomyError("Each satellite key must be a numeric NORAD ID with a list of signals")
+        clean_signals = []
+        for signal in signals:
+            if not isinstance(signal, dict):
+                raise AutonomyError("Signal entries must be objects")
+            frequency = signal.get("frequency_hz")
+            modulation = str(signal.get("modulation", "")).strip().upper()
+            polarization = str(signal.get("polarization", "")).strip().upper()
+            if isinstance(frequency, bool) or not isinstance(frequency, (int, float)) or frequency <= 0:
+                raise AutonomyError("Each signal requires a positive frequency_hz")
+            if not modulation or len(modulation) > 40:
+                raise AutonomyError("Each signal requires a modulation label")
+            if len(polarization) > 40:
+                raise AutonomyError("Polarization must be at most 40 characters")
+            clean_signals.append({
+                "frequency_hz": float(frequency), "modulation": modulation,
+                "polarization": polarization or "UNSPECIFIED",
+                "protocol": str(signal.get("protocol", ""))[:80],
+                "source": str(signal.get("source", ""))[:200],
+                "verified_at": str(signal.get("verified_at", ""))[:80],
+            })
+        clean[str(norad)] = clean_signals
+    result = {"source": "operator-curated; verify regulatory and technical details",
+              "updated_at": datetime.now(timezone.utc).isoformat(), "satellites": clean}
+    data_dir.mkdir(parents=True, exist_ok=True)
+    target = data_dir / "signal_catalogue.json"
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    temporary.replace(target)
+    return result
+
+
+def _in_band(frequency: float, bands: list[dict]) -> bool:
+    return any(band["min"] <= frequency <= band["max"] for band in bands)
+
+
+def evaluate_opportunities(records: list[dict], latitude: float, longitude: float,
+                           elevation_m: float, profile: dict, signals: dict,
+                           hours: float = 48, now: datetime | None = None) -> dict:
+    """Predict passes and retain only explicitly compatible receive opportunities."""
+    if not profile.get("configured"):
+        return {"generated_at": (now or datetime.now(timezone.utc)).isoformat(),
+                "eligible_count": 0, "rejected_count": 0, "candidates": [],
+                "blocked_reason": "Configure antenna and receiver frequency bands first."}
+    if not records:
+        return {"generated_at": (now or datetime.now(timezone.utc)).isoformat(),
+                "eligible_count": 0, "rejected_count": 0, "candidates": [],
+                "blocked_reason": "Refresh the satellite catalogue first."}
+    predictions = predict_passes(records, latitude, longitude, elevation_m,
+        start=now, hours=hours, minimum_elevation=float(profile.get("minimum_elevation_deg", 10)))
+    by_id = {str(r.get("NORAD_CAT_ID")): r for r in records}
+    signal_map = signals.get("satellites", {})
+    candidates, rejected = [], 0
+    for item in predictions:
+        norad = str(item["norad_id"])
+        record = by_id.get(norad, {})
+        advertised = signal_map.get(norad, [])
+        compatible = []
+        reasons = []
+        for signal in advertised:
+            frequency = float(signal["frequency_hz"])
+            if not _in_band(frequency, profile.get("antenna_bands_hz", [])):
+                reasons.append("outside antenna band"); continue
+            if not _in_band(frequency, profile.get("receiver_bands_hz", [])):
+                reasons.append("outside receiver band"); continue
+            if profile.get("modulations") and signal["modulation"] not in profile["modulations"]:
+                reasons.append("unsupported modulation"); continue
+            if profile.get("polarizations") and signal.get("polarization", "UNSPECIFIED") not in profile["polarizations"]:
+                reasons.append("unsupported polarization"); continue
+            compatible.append(signal)
+        if not compatible:
+            rejected += 1
+            continue
+        rise = datetime.fromisoformat(item["rise"].replace("Z", "+00:00"))
+        setting = datetime.fromisoformat(item["set"].replace("Z", "+00:00"))
+        culmination = datetime.fromisoformat(item["culmination"].replace("Z", "+00:00"))
+        duration = max(0, (setting-rise).total_seconds())
+        score = round(float(item.get("maximum_elevation_deg", item.get("culmination_elevation_deg", 0))) if "maximum_elevation_deg" in item else 0, 2)
+        candidates.append({**item, "satellite_name": record.get("OBJECT_NAME", item.get("name", "Unknown")),
+            "compatible_signals": compatible, "duration_seconds": round(duration),
+            "score": round(score * 10 + min(duration / 60, 30), 2),
+            "compatibility": "verified against configured bands and curated signal metadata"})
+    candidates.sort(key=lambda c: (c["rise"], -c["score"]))
+    return {"generated_at": (now or datetime.now(timezone.utc)).isoformat(),
+            "eligible_count": len(candidates), "rejected_count": rejected,
+            "candidates": candidates,
+            "blocked_reason": None if candidates else "No predicted pass has verified compatible signal metadata."}
+
+
+def schedule_opportunities(data_dir: Path, evaluation: dict, profile: dict) -> dict:
+    from orbit.observations import create_observations_from_passes
+    candidates = evaluation.get("candidates", [])[:int(profile.get("maximum_missions_per_run", 20))]
+    passes = []
+    for candidate in candidates:
+        passes.append({
+            "name": candidate["satellite_name"], "norad_id": candidate["norad_id"],
+            "rise": candidate["rise"], "culmination": candidate["culmination"],
+            "set": candidate["set"], "orbital_epoch": candidate.get("orbital_epoch"),
+            "data_source": candidate.get("data_source", "CelesTrak GP/OMM"),
+        })
+    return create_observations_from_passes(data_dir, passes)
