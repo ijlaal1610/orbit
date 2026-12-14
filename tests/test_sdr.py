@@ -3,7 +3,7 @@ import time
 import pytest
 
 from orbit.sdr import CaptureManager, SDRException, _validate_config
-from orbit.satdump import SatDumpException, SatDumpManager
+from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles
 
 
 def test_capture_config_limits_frequency_and_size():
@@ -123,3 +123,26 @@ def test_satdump_builds_safe_offline_command(tmp_path, monkeypatch):
     assert commands[0][:4] == ["/usr/bin/satdump", "pipeline", "noaa_apt", "baseband"]
     assert "--baseband_format" in commands[0]
     assert commands[0][commands[0].index("--baseband_format") + 1] == "cu8"
+
+
+def test_satdump_profiles_have_unique_ids_and_documented_pipeline_names():
+    profiles = list_satdump_profiles()
+    assert len(profiles) >= 4
+    assert len({profile["id"] for profile in profiles}) == len(profiles)
+    assert len({profile["pipeline_id"] for profile in profiles}) == len(profiles)
+    assert all(profile["input_format"] == "cu8" for profile in profiles)
+    assert all(profile["docs_url"].startswith("https://docs.satdump.org/") for profile in profiles)
+
+
+def test_satdump_profile_lookup_rejects_unknown_profile():
+    with pytest.raises(SatDumpException, match="Unknown SatDump profile"):
+        get_satdump_profile("not_a_real_profile")
+
+
+def test_satdump_rejects_profile_pipeline_mismatch(tmp_path, monkeypatch):
+    from orbit import satdump as satdump_module
+
+    monkeypatch.setattr(satdump_module.shutil, "which", lambda _: "/usr/bin/satdump")
+    manager = SatDumpManager(tmp_path)
+    with pytest.raises(SatDumpException, match="does not match"):
+        manager.start(_RealCaptureStub(), "capture-id", "noaa_apt", profile_id="meteor_m2_lrpt")
