@@ -3,9 +3,9 @@
 ## Design principles
 
 - **Receive-first:** no transmit path is implemented in the initial phases.
-- **Offline-capable core:** cached orbital elements can be used without a live internet connection.
+- **Offline-capable core:** cached orbital elements and the local observation database work without a live internet connection.
 - **Hardware-independent:** the API and scheduler must work with a simulator.
-- **Explicit provenance:** every catalogue record carries its source and epoch where available.
+- **Explicit provenance:** every catalogue record and planned observation retains its source and orbital epoch where available.
 - **Fail-safe:** loss of control, stale data, or sensor disagreement must stop motion rather than guess.
 
 ## Logical components
@@ -18,14 +18,14 @@ FastAPI application ---- Configuration / station profile
        |
        +---- Satellite catalogue service ---- CelesTrak GP data
        |
-       +---- Orbit engine (Skyfield)
+       +---- Orbit engine (Skyfield) / pass predictor
        |
-       +---- Pass predictor
-       |
-       +---- Observation planner / local database (future)
+       +---- Observation service ---- SQLite (observations.sqlite3)
+       |          +---- Scheduled sessions and status
+       |          +---- Notes and actual observation times
+       |          +---- CSV / JSON export
        |
        +---- Hardware abstraction layer (future)
-                    |
                     +---- Simulator
                     +---- ESP32 controller (future)
                     +---- Position feedback / limit switches
@@ -38,6 +38,20 @@ FastAPI application ---- Configuration / station profile
 3. Skyfield loads cached orbital elements and computes satellite positions.
 4. The pass predictor computes rise, culmination, and set events for a configured observer.
 5. FastAPI exposes results to the local dashboard and API clients.
+
+## Phase 2 observation data flow
+
+1. A user creates an observation session with a satellite identity and a timezone-aware UTC schedule.
+2. ORBIT stores the schedule, status, notes, source label, and orbital element epoch in SQLite.
+3. The user updates the session status and records actual observation start/end times and notes.
+4. The dashboard displays history and filters by status; API clients can export CSV or JSON.
+5. Stored timestamps are normalised to UTC. The local database is created automatically in `ORBIT_DATA_DIR`.
+
+## Storage
+
+- Orbital catalogue cache: local JSON under `ORBIT_DATA_DIR`.
+- Observation sessions: SQLite file `observations.sqlite3` under `ORBIT_DATA_DIR`.
+- No remote database or telemetry upload is configured by default.
 
 ## Coordinate conventions
 
@@ -55,4 +69,4 @@ A future `MountController` interface will expose status, target, movement reques
 
 ## Time
 
-All internal timestamps should be timezone-aware UTC. The dashboard may display local time, but stored events remain UTC with explicit offsets when serialized.
+All internal timestamps are timezone-aware UTC. The dashboard may display local time, but stored events remain UTC with explicit offsets when serialized.
