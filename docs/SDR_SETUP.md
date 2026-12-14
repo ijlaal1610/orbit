@@ -87,7 +87,7 @@ Install SatDump separately and ensure the `satdump` executable is available on t
 satdump pipeline <pipeline_id> baseband <capture.cu8> <output-directory> --samplerate <sample-rate> --baseband_format cu8
 ~~~
 
-The integration uses an argument array (not a shell), restricts pipeline identifiers to lowercase letters, numbers, and underscores, allows one processing job at a time, and stops waiting after 30 minutes. Job status, return code, stdout/stderr excerpts, and output directory are stored under `ORBIT_DATA_DIR/satdump/`. The output directory is preserved for inspection; ORBIT does not yet parse product files into its own catalogue.
+The integration uses an argument array (not a shell), restricts pipeline identifiers to lowercase letters, numbers, underscores, and hyphens, allows one processing job at a time, and stops waiting after 30 minutes. Job status, return code, stdout/stderr excerpts, and output directory are stored under `ORBIT_DATA_DIR/satdump/`. The output directory is preserved for inspection; ORBIT does not yet parse product files into its own catalogue.
 
 API endpoints:
 
