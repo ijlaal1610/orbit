@@ -81,8 +81,11 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 - `GET /api/sdr/captures/{id}` — inspect capture status.
 - `POST /api/sdr/captures/{id}/stop` — stop an active capture.
 - `GET /api/sdr/captures/{id}/spectrum` — calculate FFT spectrum and waterfall bins from a recording.
-- `GET /api/sdr/captures/{id}/download` — download raw IQ bytes.\n- `GET /api/satdump` — check SatDump availability and version.
-- `GET /api/satdump/profiles` — list curated decoder profiles and supported options.\n- `POST /api/satdump/jobs` — process a real RTL-SDR recording with a SatDump pipeline.\n- `GET /api/satdump/jobs` and `GET /api/satdump/jobs/{id}` — inspect decoder jobs.
+- `GET /api/sdr/captures/{id}/download` — download raw IQ bytes.
+- `GET /api/satdump` — check SatDump availability and version.
+- `GET /api/satdump/profiles` — list curated decoder profiles and supported options.
+- `POST /api/satdump/jobs` — process a real RTL-SDR recording with a selected profile and optional validated parameters.
+- `GET /api/satdump/jobs` and `GET /api/satdump/jobs/{id}` — inspect decoder jobs.
 - `GET /api/docs` — interactive OpenAPI documentation.
 
 Observation times must include a timezone; the dashboard converts browser-local times to UTC before saving. Session data is stored in `ORBIT_DATA_DIR/observations.sqlite3` (default: `./data/observations.sqlite3`). It is not uploaded to a cloud service.
