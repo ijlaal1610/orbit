@@ -20,7 +20,8 @@ from orbit.observations import (
 )
 from orbit.passes import predict_passes, satellite_positions
 from orbit.sdr import CaptureManager, SDRException, discover_devices
-from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles\nfrom orbit.satdump_products import list_products, resolve_image_product
+from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles
+from orbit.satdump_products import list_products, resolve_image_product
 
 settings = Settings.from_env()
 app = FastAPI(
