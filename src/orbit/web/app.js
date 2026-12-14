@@ -257,6 +257,7 @@ async function loadSatdumpProfiles() {
 
 function renderSatdumpProfileDetails() {
   const host = $("satdump-profile-details"); host.replaceChildren();
+  const parameterHost = $("satdump-parameter-fields"); parameterHost.replaceChildren();
   const profile = satdumpProfiles.find((item) => item.id === $("satdump-profile").value);
   if (!profile) { host.textContent = "Choose a profile to see its signal and recording requirements."; return; }
   for (const value of [
@@ -271,6 +272,35 @@ function renderSatdumpProfileDetails() {
     "Notes: " + profile.notes
   ]) { const line = document.createElement("p"); line.textContent = value; host.appendChild(line); }
   const link = document.createElement("a"); link.href = profile.docs_url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "SatDump pipeline documentation"; host.appendChild(link);
+  for (const parameter of (profile.parameter_schema || [])) {
+    const label = document.createElement("label"); label.textContent = parameter.label;
+    let control;
+    if (parameter.type === "select") {
+      control = document.createElement("select");
+      const empty = document.createElement("option"); empty.value = ""; empty.textContent = "Use pipeline default / auto-detect"; control.appendChild(empty);
+      for (const choice of parameter.choices || []) { const option = document.createElement("option"); option.value = choice; option.textContent = choice; control.appendChild(option); }
+    } else if (parameter.type === "boolean") {
+      control = document.createElement("input"); control.type = "checkbox"; control.checked = Boolean(parameter.default);
+    } else {
+      control = document.createElement("input"); control.type = "number"; control.step = "1";
+      if (parameter.min !== undefined) control.min = parameter.min;
+      if (parameter.max !== undefined) control.max = parameter.max;
+      if (parameter.default !== undefined) control.value = parameter.default;
+    }
+    control.id = "satdump-param-" + parameter.key; control.dataset.parameterKey = parameter.key; control.dataset.parameterType = parameter.type;
+    label.appendChild(control); parameterHost.appendChild(label);
+    if (parameter.help) { const hint = document.createElement("small"); hint.className = "parameter-help"; hint.textContent = parameter.help; parameterHost.appendChild(hint); }
+  }
+}
+
+function collectSatdumpParameters() {
+  const parameters = {};
+  for (const control of $("satdump-parameter-fields").querySelectorAll("[data-parameter-key]")) {
+    const key = control.dataset.parameterKey;
+    if (control.dataset.parameterType === "boolean") parameters[key] = control.checked;
+    else if (control.value !== "") parameters[key] = control.dataset.parameterType === "integer" ? Number(control.value) : control.value;
+  }
+  return parameters;
 }
 
 $("satdump-profile").addEventListener("change", renderSatdumpProfileDetails);
@@ -314,7 +344,7 @@ $("satdump-refresh-button").addEventListener("click", loadSatdumpStatus);
 $("satdump-form").addEventListener("submit", async (event) => {
   event.preventDefault(); const button = $("satdump-start-button"); button.disabled = true;
   try {
-    const data = await api("/api/satdump/jobs", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({capture_id:$("satdump-capture").value,profile_id:$("satdump-profile").value})});
+    const data = await api("/api/satdump/jobs", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({capture_id:$("satdump-capture").value,profile_id:$("satdump-profile").value,parameters:collectSatdumpParameters()})});
     $("satdump-message").textContent = "SatDump job queued. Processing runs locally on the ORBIT host.";
     await loadSatdumpJobs(); pollSatdumpJob(data.job.id);
   } catch (error) { $("satdump-message").textContent = error.message; }
