@@ -92,6 +92,8 @@ Observation times must include a timezone; the dashboard converts browser-local 
 
 Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, position and pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible. Current positions are calculated snapshots, not continuous live telemetry.
 
+A static project demo is published from `docs/` using GitHub Pages; it is not a live backend. The local ORBIT dashboard and API still require a running Python host.
+
 See [docs/SDR_SETUP.md](docs/SDR_SETUP.md) for receiver installation, capture format, and SatDump offline processing.
 
 ## Configuration
