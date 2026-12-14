@@ -45,10 +45,10 @@ Use this as the project-wide acceptance checklist. Checkboxes describe required 
 - [x] Autonomous receiver profile and opt-in interlocks.
 - [x] Real RTL-SDR bounded capture and observation association.
 - [x] Acquisition-time Doppler correction.
-- [ ] Multi-segment full-pass capture.
-- [ ] Continuous/per-segment Doppler retuning.
+- [x] Multi-segment full-pass capture orchestration (software-tested; physical RF pass not yet validated).
+- [x] Per-segment Doppler recalculation and retuning between closed capture processes (software-tested).\n- [ ] Continuous retuning within a single running SDR capture.
 - [x] Durable capture segment manifests and decoder queue primitives.\n- [x] Standalone SatDump queue worker with persisted job association and terminal outcomes.
-- [ ] Crash/restart recovery with duplicate prevention.
+- [x] Crash/restart recovery with duplicate prevention (in-flight work is marked interrupted; no unsafe automatic resume).
 - [ ] SoapySDR autonomous capture backend.
 - [ ] Device health, disk-space and sample-loss diagnostics.
 - [ ] More decoder profiles only after signal-specific verification.
@@ -96,7 +96,7 @@ Use this as the project-wide acceptance checklist. Checkboxes describe required 
 
 - [x] GitHub Actions CI for pytest and JavaScript syntax.
 - [x] Baseline 84 passing tests.
-- [x] Unit tests for segment planning, sequential capture coordinator and durable SatDump queue worker.\n- [ ] Integrated autonomous segmented-receiver test suite.
+- [x] Unit tests for segment planning, sequential capture coordinator and durable SatDump queue worker.\n- [x] Integrated autonomous segmented-receiver test suite.
 - [ ] Backend hardware-in-loop tests.
 - [ ] Security review for any non-local deployment.
 - [ ] Backup/restore and upgrade/rollback verification.
@@ -136,3 +136,14 @@ ORBIT is not complete merely because all software checkboxes are checked. A hard
 - [x] Record success/failure and avoid automatic retries after an unsafe or failed start.
 - [x] Verify worker behaviour in GitHub Actions.
 - [ ] Connect the worker to live autonomous receiver orchestration and expose queue state in the dashboard.
+
+
+## Incremental completion record — autonomous segmented receiver
+
+- [x] Wire the sequential segment coordinator into the live autonomous receiver.
+- [x] Run the durable SatDump worker alongside capture progression without waiting for decoding before the next segment.
+- [x] Keep segment manifests, decoder queue states and observation asset links durable.
+- [x] Stop the active segment safely on operator/automation stop requests and mark unstarted segments skipped.
+- [x] Test a complete three-segment autonomous pass and its three decoder jobs in CI.
+- [ ] Add dashboard segment timeline, gap/truncation and per-product queue presentation.
+- [ ] Complete physical RTL-SDR/RF acceptance testing; no hardware is currently available for this validation.

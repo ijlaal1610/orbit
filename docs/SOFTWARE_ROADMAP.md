@@ -20,16 +20,16 @@ This roadmap starts from the verified `main` baseline. Keep development on `main
 This is the next major engineering milestone.
 
 1. Define a segment model: pass ID, observation ID, segment index, start/end timestamps, nominal/corrected frequency, sample rate, bytes, path, status and error.
-2. Replace the single active-capture assumption with a durable segment coordinator.
-3. Calculate a safe segment duration from sample rate, format and the 256 MiB file cap.
-4. Split the scheduled pass into consecutive segments with controlled overlap or gap policy documented.
-5. Recalculate range rate and Doppler-corrected centre frequency before each segment.
-6. Retune only between stopped/closed capture processes unless the selected SDR backend explicitly supports safe live retuning.
-7. Ensure the decoder queue cannot starve or block capture scheduling.
-8. Keep each raw segment and each decoder job linked to the same observation.
+2. Replace the single active-capture assumption with a durable segment coordinator. **[x]**
+3. Calculate a safe segment duration from sample rate, format and the 256 MiB file cap. **[x]**
+4. Split the scheduled pass into consecutive segments with controlled overlap or gap policy documented. **[x]**
+5. Recalculate range rate and Doppler-corrected centre frequency before each segment. **[x]**
+6. Retune only between stopped/closed capture processes unless the selected SDR backend explicitly supports safe live retuning. **[x]**
+7. Ensure the decoder queue cannot starve or block capture scheduling. **[x]**
+8. Keep each raw segment and each decoder job linked to the same observation. **[x]**
 9. Mark segment products as partial; do not claim a full-pass composite unless a real merge/reconstruction step is implemented and validated.
-10. Finalize current segment cleanly on pass end, manual override, E-stop, device loss or shutdown.
-11. Persist enough state to identify recoverable files after restart and avoid duplicate captures.
+10. Finalize current segment cleanly on pass end, manual override, E-stop, device loss or shutdown. **[x]**
+11. Persist enough state to identify recoverable files after restart and avoid duplicate captures. **[x]**
 12. Surface segment sequence, gaps, truncation and decoder queue state in the dashboard.
 
 **Tests:** pass longer than one segment; exact cap boundary; short pass; retune frequency changes; segment numbering/order; decoder slower than capture; stop mid-segment; device disconnect; disk full; process crash/restart; duplicate prevention; partial product labelling.
@@ -155,3 +155,17 @@ This coordinator is implemented as a separately tested execution component. It i
 - [ ] Add dashboard queue/segment progress and explicit operator recovery controls.
 
 The worker is implemented and CI-tested as a separate component. It does not yet consume work from the live autonomous receiver, and interrupted processing is intentionally not resumed automatically.
+
+
+### Priority 1 progress — autonomous segmented receiver integration
+
+- [x] Replace the live receiver's single-capture flow with the durable sequential segment coordinator.
+- [x] Advance capture segments and the independent SatDump queue worker during receiver ticks.
+- [x] Continue queued decoding after a pass ends, including when the mission controller is waiting for the next pass.
+- [x] Route operator, manual-override, emergency-stop and shutdown stop requests through the segment coordinator.
+- [x] Preserve interrupted state after restart and refuse to silently replay a pass with existing execution history.
+- [x] Add an integration test for a three-segment pass, three queued decoder jobs and observation asset associations.
+- [ ] Expose the segment timeline, gaps, truncation and decoder queue state in the dashboard.
+- [ ] Validate the integrated workflow with a physical RTL-SDR and real RF pass.
+
+The integrated workflow is software-tested with simulated capture-manager fixtures. This does not validate real RF reception, device retuning latency, sample loss or gap-free physical capture.
