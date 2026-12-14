@@ -54,3 +54,11 @@ def test_environment_configuration(monkeypatch):
     s=MountSimulator.from_env().status()
     assert s["limits"]["elevation_min_deg"]==5 and s["limits"]["elevation_max_deg"]==85
     assert s["rates"]["azimuth_deg_per_second"]==8 and s["rates"]["elevation_deg_per_second"]==4
+
+
+def test_configured_minimum_elevation_is_the_initial_position(monkeypatch):
+    monkeypatch.setenv("ORBIT_MOUNT_ELEVATION_MIN_DEG","7")
+    monkeypatch.setenv("ORBIT_MOUNT_ELEVATION_MAX_DEG","82")
+    status=MountSimulator.from_env().status()
+    assert status["position"]["elevation_deg"]==7
+    assert status["target"]["elevation_deg"]==7

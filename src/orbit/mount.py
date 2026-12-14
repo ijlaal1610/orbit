@@ -34,8 +34,10 @@ class MountSimulator:
         self.elevation_rate_dps=_number(elevation_rate_dps,"elevation_rate_dps")
         if self.azimuth_rate_dps<=0 or self.elevation_rate_dps<=0: raise ValueError("Slew rates must be greater than zero")
         self._clock=clock; self._lock=threading.RLock()
-        self._azimuth=self._elevation=0.0
-        self._target_azimuth=self._target_elevation=0.0
+        self._azimuth=0.0
+        self._elevation=self.elevation_limits[0]
+        self._target_azimuth=0.0
+        self._target_elevation=self._elevation
         self._last_tick=clock(); self._state="idle"; self._emergency_stop=False
 
     @classmethod
