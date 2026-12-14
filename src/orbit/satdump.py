@@ -115,25 +115,25 @@ PROFILE_PARAMETER_SCHEMAS: dict[str, list[dict[str, Any]]] = {
             "key": "align_timestamps",
             "label": "Align timestamps",
             "type": "boolean",
-            "default": true
+            "default": True
         },
         {
             "key": "sdrpp_noise_reduction",
             "label": "SDR++ noise reduction",
             "type": "boolean",
-            "default": true
+            "default": True
         },
         {
             "key": "save_unsynced",
             "label": "Save unsynchronised image",
             "type": "boolean",
-            "default": true
+            "default": True
         },
         {
             "key": "autocrop_wedges",
             "label": "Auto-crop telemetry wedges",
             "type": "boolean",
-            "default": false
+            "default": False
         },
         {
             "key": "max_crop_stddev",
@@ -147,7 +147,7 @@ PROFILE_PARAMETER_SCHEMAS: dict[str, list[dict[str, Any]]] = {
             "key": "save_wav",
             "label": "Save WAV audio",
             "type": "boolean",
-            "default": false
+            "default": False
         }
     ],
     "meteor_m2_lrpt": [
@@ -167,7 +167,7 @@ PROFILE_PARAMETER_SCHEMAS: dict[str, list[dict[str, Any]]] = {
             "key": "fill_missing",
             "label": "Fill missing image lines",
             "type": "boolean",
-            "default": false
+            "default": False
         },
         {
             "key": "max_fill_lines",
@@ -195,7 +195,7 @@ PROFILE_PARAMETER_SCHEMAS: dict[str, list[dict[str, Any]]] = {
             "key": "fill_missing",
             "label": "Fill missing image lines",
             "type": "boolean",
-            "default": false
+            "default": False
         },
         {
             "key": "max_fill_lines",
@@ -209,7 +209,7 @@ PROFILE_PARAMETER_SCHEMAS: dict[str, list[dict[str, Any]]] = {
             "key": "rs_usecheck",
             "label": "Enforce Reed-Solomon checks",
             "type": "boolean",
-            "default": true
+            "default": True
         }
     ],
     "meteor_m2x_lrpt_80k": [
@@ -229,7 +229,7 @@ PROFILE_PARAMETER_SCHEMAS: dict[str, list[dict[str, Any]]] = {
             "key": "fill_missing",
             "label": "Fill missing image lines",
             "type": "boolean",
-            "default": false
+            "default": False
         },
         {
             "key": "max_fill_lines",
