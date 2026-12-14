@@ -4,7 +4,8 @@ const fmt = (value) => value ? new Date(value).toLocaleString() : "—";
 const toIso = (value) => value ? new Date(value).toISOString() : null;
 let viewer = null;
 let searchTimer = null;
-let selectedOrbitalEpoch = null;\nconst satdumpPolling = new Set();
+let selectedOrbitalEpoch = null;
+const satdumpPolling = new Set();
 let satdumpProfiles = [];
 let sdrCaptureRecords = [];
 let satdumpJobRecords = [];
@@ -222,6 +223,7 @@ async function loadSdrCaptures() {
     if (["completed","stopped"].includes(capture.status)) { const link = document.createElement("a"); link.className = "button-link"; link.href = `/api/sdr/captures/${encodeURIComponent(capture.id)}/download`; link.textContent = "Download raw I/Q"; card.appendChild(link); }
     host.appendChild(card);
   }
+  loadObservations().catch((error) => { $("obs-message").textContent = error.message; });
 }
 
 async function pollSdrCapture(id) {
@@ -384,6 +386,7 @@ async function loadSatdumpJobs() {
     if (["completed","failed"].includes(job.status)) await renderSatdumpProducts(job);
     if (["queued","processing"].includes(job.status) && !satdumpPolling.has(job.id)) { satdumpPolling.add(job.id); window.setTimeout(() => pollSatdumpJob(job.id), 1000); }
   }
+  loadObservations().catch((error) => { $("obs-message").textContent = error.message; });
 }
 
 async function pollSatdumpJob(id) {
