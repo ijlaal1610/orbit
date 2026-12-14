@@ -31,6 +31,17 @@ class SatDumpQueueWorker:
         with self._lock:
             if self._active is not None:
                 return self._poll_active()
+            active_jobs = []
+            if hasattr(self.satdump_manager, "list"):
+                try:
+                    active_jobs = [
+                        item for item in self.satdump_manager.list()
+                        if item.get("status") in {"queued", "processing"}
+                    ]
+                except (OSError, ValueError, TypeError):
+                    active_jobs = []
+            if active_jobs:
+                return {"state": "busy", "message": "SatDump is already processing another job; queued segment decoding will wait."}
             queued = self.ledger.claim_next_decode()
             if queued is None:
                 return {"state": "idle", "message": "No queued segment decodes."}

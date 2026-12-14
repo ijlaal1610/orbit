@@ -147,6 +147,9 @@ class AutonomousMissionController:
             self.tracker.stop(reason)
         self._active_observation_id = None
         receiver_status = self.receiver_automation.status() if self.receiver_automation else {"state": "disabled"}
+        if self.receiver_automation and hasattr(self.receiver_automation, "process_decoder_queue"):
+            self.receiver_automation.process_decoder_queue()
+            receiver_status = self.receiver_automation.status()
         if self.receiver_automation and receiver_status.get("state") in {"queued", "capturing", "segment_ready", "decoding"}:
             receiver_status = self.receiver_automation.stop(reason)
         if not self._manual_override:

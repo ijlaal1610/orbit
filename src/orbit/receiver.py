@@ -369,6 +369,14 @@ class ReceiverAutomation:
         self._decoder_parameters = {}
         self._capture_truncated = False
 
+    def process_decoder_queue(self) -> dict[str, Any]:
+        """Advance one queued decode even when no satellite pass is active."""
+        with self._lock:
+            result = self._decoder_worker.tick()
+            self._status["decoder_worker"] = result
+            self._save_status()
+            return result
+
     def status(self) -> dict[str, Any]:
         with self._lock:
             return dict(self._status)

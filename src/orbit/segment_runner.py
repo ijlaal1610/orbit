@@ -8,6 +8,7 @@ process restart.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import time
 from pathlib import Path
 from typing import Any
 
@@ -228,20 +229,32 @@ class SegmentCaptureCoordinator:
             except KeyError:
                 pass
             try:
+                deadline = time.monotonic() + 2.0
                 capture = self.capture_manager.get(self.capture_id)
-                if capture.get("status") in {"stopped", "completed"}:
-                    status = "partial" if capture.get("status") == "stopped" else "captured"
-                    self.ledger.update_segment(self.observation_id, int(self.segment_index), {
-                        "status": status, "capture_id": self.capture_id,
-                        "actual_end_at": capture.get("completed_at") or datetime.now(timezone.utc).isoformat(),
-                        "actual_bytes": int(capture.get("actual_bytes") or 0),
-                        "capture_path": capture.get("file"), "stop_reason": reason,
-                    })
-                    if capture.get("actual_bytes", 0) > 0:
-                        link_observation_asset(self.data_dir, self.observation_id, "capture", self.capture_id)
+                while capture.get("status") in {"queued", "capturing"} and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                    capture = self.capture_manager.get(self.capture_id)
+                final_status = capture.get("status")
+                status = ("partial" if final_status == "stopped" else
+                          "captured" if final_status == "completed" else "interrupted")
+                self.ledger.update_segment(self.observation_id, int(self.segment_index), {
+                    "status": status, "capture_id": self.capture_id,
+                    "actual_end_at": capture.get("completed_at") or datetime.now(timezone.utc).isoformat(),
+                    "actual_bytes": int(capture.get("actual_bytes") or 0),
+                    "capture_path": capture.get("file"), "stop_reason": reason,
+                    "error": capture.get("error"),
+                })
+                if capture.get("actual_bytes", 0) > 0:
+                    link_observation_asset(self.data_dir, self.observation_id, "capture", self.capture_id)
             except (KeyError, SegmentLedgerError):
                 pass
             self.capture_id = None
+        manifest = self.ledger.get(self.observation_id)
+        for item in manifest["segments"]:
+            if item["status"] == "planned":
+                self.ledger.update_segment(self.observation_id, int(item["index"]), {
+                    "status": "skipped", "stop_reason": reason,
+                })
         self._stopped = True
         return self.status(reason)
 
