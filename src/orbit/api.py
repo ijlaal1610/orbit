@@ -235,6 +235,20 @@ def observation_asset_link(observation_id: int, payload: dict) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if record is None:
         raise HTTPException(status_code=404, detail="Observation not found")
+    if asset_type in {"satdump_job", "product"}:
+        # Preserve the full provenance chain: decoded output -> SatDump job -> source capture.
+        if asset_type == "product":
+            link_observation_asset(settings.data_dir, observation_id, "satdump_job", asset_id)
+        capture_id = str(job.get("capture_id", ""))
+        if not re.fullmatch(r"[a-f0-9]{12}", capture_id):
+            raise HTTPException(status_code=409, detail="SatDump job has no valid source capture reference")
+        try:
+            source_capture = sdr_manager.get(capture_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=409, detail="Source capture metadata is unavailable") from exc
+        if source_capture.get("status") not in {"completed", "stopped"}:
+            raise HTTPException(status_code=409, detail="Source capture is not finished")
+        link_observation_asset(settings.data_dir, observation_id, "capture", capture_id)
     return {"asset": record}
 
 
