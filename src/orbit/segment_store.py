@@ -92,6 +92,12 @@ class SegmentLedger:
         start, end = _aware_iso(pass_start, "pass_start"), _aware_iso(pass_end, "pass_end")
         if end <= start:
             raise SegmentLedgerError("pass_end must be later than pass_start")
+        with self._lock:
+            if path.exists():
+                existing = self._read(observation_id)
+                if existing["pass_start"] != start or existing["pass_end"] != end:
+                    raise SegmentLedgerError("observation already has a manifest for a different pass window")
+                return existing
         if not isinstance(segments, list) or not segments:
             raise SegmentLedgerError("segments must be a non-empty list")
         prepared = []
@@ -119,11 +125,6 @@ class SegmentLedger:
         except (TypeError, ValueError) as exc:
             raise SegmentLedgerError("metadata must be JSON serializable") from exc
         with self._lock:
-            if path.exists():
-                existing = self._read(observation_id)
-                if existing["pass_start"] != start or existing["pass_end"] != end:
-                    raise SegmentLedgerError("observation already has a manifest for a different pass window")
-                return existing
             manifest = {
                 "manifest_version": 1, "observation_id": observation_id,
                 "pass_start": start, "pass_end": end, "created_at": _utc_now(),
