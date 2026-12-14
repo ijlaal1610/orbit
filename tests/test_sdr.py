@@ -3,6 +3,7 @@ import time
 import pytest
 
 from orbit.sdr import CaptureManager, SDRException, _validate_config
+from orbit.satdump import SatDumpException, SatDumpManager
 
 
 def test_capture_config_limits_frequency_and_size():
@@ -54,7 +55,6 @@ def test_simulated_capture_produces_analyzable_signal(tmp_path):
     assert abs(analysis["frequency_offsets_hz"][peak_index] - 30_000) < 3_000
 
 
-from orbit.satdump import SatDumpException, SatDumpManager
 
 
 class _RealCaptureStub:
