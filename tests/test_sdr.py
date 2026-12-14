@@ -171,3 +171,9 @@ def test_satdump_pipeline_pattern_accepts_official_hyphenated_pipeline_ids():
     assert PIPELINE_PATTERN.fullmatch("meteor_m2-x_lrpt")
     assert PIPELINE_PATTERN.fullmatch("meteor_m2-x_lrpt_80k")
     assert not PIPELINE_PATTERN.fullmatch("../../unsafe")
+
+
+def test_satdump_profile_parameters_must_be_an_object():
+    profile = get_satdump_profile("noaa_apt")
+    with pytest.raises(SatDumpException, match="JSON object"):
+        validate_profile_parameters(profile, [])
