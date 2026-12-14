@@ -324,8 +324,15 @@ def get_observation_intelligence(data_dir: Path, limit: int = 100, now: datetime
                 counts["skipped"] += 1
         timeline.append({**record, "mission_state": mission_state, "asset_count": asset_counts.get(record["id"], 0)})
 
-    # Keep the latest history and nearest future sessions, then display in time order.
-    timeline = list(reversed(timeline[:limit]))
+    # Select sessions nearest to the present (rather than distant future bookings),
+    # then restore chronological order for the UI.
+    timeline.sort(
+        key=lambda item: abs(
+            (datetime.fromisoformat(item["scheduled_start"]) - current).total_seconds()
+        )
+    )
+    timeline = timeline[:limit]
+    timeline.sort(key=lambda item: item["scheduled_start"])
     next_observation = min(upcoming_records, key=lambda item: item["scheduled_start"], default=None)
     return {
         "generated_at": current_text,
