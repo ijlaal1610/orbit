@@ -52,6 +52,20 @@
         <label>Supported modulations (comma separated)<input id="autonomy-modulations" placeholder="e.g. APT, FM"></label>
         <label>Supported polarizations (comma separated)<input id="autonomy-polarizations" placeholder="e.g. RHCP, LHCP, VERTICAL"></label>
       </div>
+      <div class="subpanel" id="autonomy-receiver-profile">
+        <h3>Automatic receiver and decoder</h3>
+        <p class="muted">Separate opt-in. Requires a real RTL-SDR, rtl_sdr/rtl_test tools, and SatDump for decoding. The receiver will not use the simulator as a substitute. Captures are bounded by 256 MiB per pass segment.</p>
+        <div class="form-grid">
+          <label>Receiver backend<select id="receiver-backend"><option value="rtl_sdr">RTL-SDR USB (real hardware only)</option></select></label>
+          <label>Sample rate<select id="receiver-sample-rate"><option value="250000">250 kS/s</option><option value="1024000">1.024 MS/s</option><option value="2048000">2.048 MS/s</option></select></label>
+          <label>Maximum capture duration (seconds)<input id="receiver-max-duration" type="number" min="10" max="900" step="1" value="480"></label>
+          <label>Gain (dB, optional)<input id="receiver-gain" type="number" min="0" max="50" step="0.1" placeholder="Automatic gain"></label>
+          <label>Frequency correction (PPM)<input id="receiver-ppm" type="number" min="-100" max="100" step="1" value="0"></label>
+        </div>
+        <label class="inline-check"><input id="receiver-enabled" type="checkbox"> Enable autonomous real SDR capture and supported SatDump decoding</label>
+        <div class="form-actions"><button id="receiver-save-button" type="button" class="secondary">Save receiver profile</button><span class="message" id="receiver-message" role="status">Automatic reception disabled until configured.</span></div>
+        <p class="message" id="receiver-status" role="status">Receiver status will appear here.</p>
+      </div>
       <label class="inline-check"><input id="autonomy-enabled" type="checkbox"> Enable autonomous mission scheduling (opt-in)</label>
       <div class="form-actions"><button id="autonomy-save-button" type="button">Save equipment profile</button><button id="autonomy-evaluate-button" type="button" class="secondary">Evaluate next 48 hours</button><button id="autonomy-schedule-button" type="button" disabled>Schedule compatible missions</button></div>
       <p id="autonomy-message" class="message" role="status">Loading station profile…</p>

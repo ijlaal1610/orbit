@@ -691,7 +691,7 @@ async function renderSatdumpProducts(job) {
 
 async function loadAutonomyProfile() {
   try {
-    const [profile, signals] = await Promise.all([api("/api/autonomy/profile"), api("/api/autonomy/signals")]);
+    const [profile, signals, receiver] = await Promise.all([api("/api/autonomy/profile"), api("/api/autonomy/signals"), api("/api/autonomy/receiver")]);
     $("autonomy-profile-name").value = profile.profile_name || "";
     $("autonomy-min-elevation").value = profile.minimum_elevation_deg ?? 10;
     const ant = profile.antenna_bands_hz?.[0] || {};
@@ -704,6 +704,15 @@ async function loadAutonomyProfile() {
     $("autonomy-polarizations").value = (profile.polarizations || []).join(", ");
     $("autonomy-enabled").checked = !!profile.enabled;
     $("autonomy-signals-json").value = JSON.stringify(signals, null, 2);
+    $("receiver-backend").value = receiver.backend || "rtl_sdr";
+    $("receiver-sample-rate").value = String(receiver.sample_rate || 250000);
+    $("receiver-max-duration").value = receiver.maximum_duration_seconds ?? 480;
+    $("receiver-gain").value = receiver.gain_db ?? "";
+    $("receiver-ppm").value = receiver.frequency_correction_ppm ?? 0;
+    $("receiver-enabled").checked = !!receiver.enabled;
+    $("receiver-message").textContent = receiver.configured
+      ? (receiver.enabled ? "Receiver profile saved · automatic real-hardware capture enabled." : "Receiver profile saved · automatic capture disabled.")
+      : "No receiver profile saved. Automatic capture is disabled.";
     $("autonomy-message").textContent = profile.configured
       ? (profile.enabled ? "Profile configured · autonomous scheduling enabled." : "Profile configured · autonomy remains disabled.")
       : "No equipment profile configured. Planning is safely blocked until real capabilities are entered.";
@@ -728,6 +737,23 @@ $("autonomy-save-button").addEventListener("click", async () => {
       ? "Equipment profile saved. " + (profile.enabled ? "Autonomous scheduling is enabled." : "Autonomous scheduling is disabled.")
       : "Saved, but missing antenna or receiver bands. Mission selection remains blocked.";
   } catch (error) { $("autonomy-message").textContent = error.message; }
+});
+
+$("receiver-save-button").addEventListener("click", async () => {
+  try {
+    const gainText = $("receiver-gain").value;
+    const result = await api("/api/autonomy/receiver", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      backend:$("receiver-backend").value,
+      sample_rate:Number($("receiver-sample-rate").value),
+      maximum_duration_seconds:Number($("receiver-max-duration").value),
+      gain_db:gainText === "" ? null : Number(gainText),
+      frequency_correction_ppm:Number($("receiver-ppm").value),
+      enabled:$("receiver-enabled").checked
+    })});
+    $("receiver-message").textContent = result.enabled
+      ? "Saved. Real SDR capture is enabled, but it will only run when compatible hardware is detected."
+      : "Receiver profile saved. Automatic capture remains disabled.";
+  } catch (error) { $("receiver-message").textContent = error.message; }
 });
 
 $("autonomy-signals-save-button").addEventListener("click", async () => {
@@ -782,6 +808,8 @@ async function loadAutonomyStatus() {
       : "";
     const tracking = status.tracking || {};
     const trackingText = tracking.state && tracking.state !== "idle" ? " · mount " + tracking.state + (tracking.satellite_name ? " · " + tracking.satellite_name : "") : "";
+    const receiver = status.receiver || {};
+    $("receiver-status").textContent = "Receiver: " + (receiver.state || "idle") + " · " + (receiver.message || "No receiver activity.");
     $("autonomy-message").textContent = "Scheduler: " + status.state + " · " + (status.message || "") + details + trackingText + time;
   } catch (error) { $("autonomy-message").textContent = "Scheduler status unavailable: " + error.message; }
 }
