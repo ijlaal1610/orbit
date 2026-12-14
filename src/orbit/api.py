@@ -270,6 +270,7 @@ def satdump_job_start(payload: dict) -> dict:
             str(payload.get("capture_id", "")),
             pipeline_id,
             profile_id=profile_id,
+            parameters=payload.get("parameters"),
         )
         return {"job": job}
     except SatDumpException as exc:
