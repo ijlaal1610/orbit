@@ -309,6 +309,20 @@ class ReceiverAutomation:
 
     def stop(self, reason: str = "Automatic receiver capture stopped by operator.") -> dict[str, Any]:
         with self._lock:
+            if self._segment_runner and self._segment_runner.observation_id is not None:
+                segment_state = self._segment_runner.stop(reason)
+                self._last_completed_observation_id = self._segment_runner.observation_id
+                self._status.update({
+                    "state": "stopped",
+                    "capture_state": segment_state.get("state"),
+                    "segments": segment_state.get("segments", []),
+                    "segment_index": segment_state.get("segment_index"),
+                    "segment_count": segment_state.get("segment_count", 0),
+                    "decoder_queue": segment_state.get("decoder_queue", []),
+                    "message": reason,
+                })
+                self._save_status()
+                return dict(self._status)
             if self._capture_id:
                 try:
                     self.capture_manager.stop(self._capture_id)
