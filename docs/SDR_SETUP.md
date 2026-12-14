@@ -92,9 +92,9 @@ The integration uses an argument array (not a shell), restricts pipeline identif
 API endpoints:
 
 - `GET /api/satdump` — SatDump availability and version.
-- `GET /api/satdump/profiles` — curated decoder profile catalogue.
+- `GET /api/satdump/profiles` — curated decoder profile catalogue, including parameter schemas.
 - `GET /api/satdump/jobs` — list processing jobs.
-- `POST /api/satdump/jobs` — start offline processing with `capture_id` and `pipeline_id`.
+- `POST /api/satdump/jobs` — start offline processing with `capture_id`, `profile_id`, and optional `parameters`.
 - `GET /api/satdump/jobs/{id}` — inspect a processing job.
 
-The profile catalogue identifies the SatDump pipeline, satellite family, signal type, broad band, input format, and cautions. It deliberately does not invent exact tuning frequencies or universal sample rates. NOAA APT metadata may require a satellite number and timestamp for projections/overlays; Meteor LRPT profiles have satellite-specific options. ORBIT currently records these option requirements as profile notes but does not yet expose pipeline-specific parameter entry. Consult the [official SatDump pipeline documentation](https://docs.satdump.org/md_docs_2pages_2Pipelines.html) before choosing a pipeline. Synthetic captures cannot be processed through this workflow, and successful command execution alone does not establish that decoded products are scientifically valid.
+The profile catalogue identifies the SatDump pipeline, satellite family, signal type, broad band, input format, and cautions. It deliberately does not invent exact tuning frequencies or universal sample rates. The dashboard exposes allow-listed parameters for NOAA APT (satellite number, recording timestamp, timestamp alignment, noise reduction, unsynchronised image saving, telemetry wedge cropping, crop threshold, and WAV output) and Meteor LRPT (satellite override, missing-line repair, maximum fill length, and Reed-Solomon checking for the 72k M2-X pipeline). Parameter values are validated against each profile before they are passed as CLI options. Unset fields are left to SatDump's own defaults. Consult the [official SatDump pipeline documentation](https://docs.satdump.org/md_docs_2pages_2Pipelines.html) before choosing a pipeline. Synthetic captures cannot be processed through this workflow, and successful command execution alone does not establish that decoded products are scientifically valid.
