@@ -58,7 +58,13 @@ class ReceiverAutomation:
         self.data_dir = data_dir
         self.capture_manager = capture_manager
         self.satdump_manager = satdump_manager
-        self._lock = threading.RLock()\n        self._segment_ledger = SegmentLedger(self.data_dir)\n        self._segment_ledger.recover_after_restart()\n        self._segment_runner: SegmentCaptureCoordinator | None = None\n        self._decoder_worker = SatDumpQueueWorker(\n            self.data_dir, self.capture_manager, self.satdump_manager, self._segment_ledger\n        )
+        self._lock = threading.RLock()
+        self._segment_ledger = SegmentLedger(self.data_dir)
+        self._segment_ledger.recover_after_restart()
+        self._segment_runner: SegmentCaptureCoordinator | None = None
+        self._decoder_worker = SatDumpQueueWorker(
+            self.data_dir, self.capture_manager, self.satdump_manager, self._segment_ledger
+        )
         self._last_device_scan = 0.0
         self._device_scan: dict[str, Any] | None = None
         self._observation_id: int | None = None
