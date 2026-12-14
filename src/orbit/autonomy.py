@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import math
+import re
+import requests
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -94,8 +96,144 @@ def save_equipment_profile(data_dir: Path, payload: dict[str, Any]) -> dict[str,
     return result
 
 
-def load_signal_catalogue(data_dir: Path) -> dict[str, Any]:
+def load_operator_signal_catalogue(data_dir: Path) -> dict[str, Any]:
     return _read_json(data_dir / "signal_catalogue.json", {"source": "operator-curated", "satellites": {}})
+
+
+def load_signal_catalogue(data_dir: Path) -> dict[str, Any]:
+    """Merge operator entries and active community downlink records."""
+    operator = load_operator_signal_catalogue(data_dir)
+    community = _read_json(data_dir / "satnogs_signal_catalogue.json", {"satellites": {}})
+    merged: dict[str, list[dict]] = {}
+    for source in (community, operator):
+        for norad, entries in source.get("satellites", {}).items():
+            target = merged.setdefault(str(norad), [])
+            seen = {(x.get("frequency_hz"), x.get("modulation"), x.get("polarization")) for x in target}
+            for entry in entries:
+                key = (entry.get("frequency_hz"), entry.get("modulation"), entry.get("polarization"))
+                if key not in seen:
+                    target.append(entry)
+                    seen.add(key)
+    return {"source": "SatNOGS DB community data + operator-curated overrides",
+            "satellites": merged,
+            "satnogs_updated_at": community.get("updated_at"),
+            "operator_updated_at": operator.get("updated_at")}
+
+
+def load_satnogs_signal_catalogue(data_dir: Path) -> dict[str, Any]:
+    return _read_json(data_dir / "satnogs_signal_catalogue.json", {"source": "SatNOGS DB", "satellites": {}})
+
+
+def satnogs_catalogue_is_stale(data_dir: Path, refresh_after_seconds: int = 86400,
+                               now: datetime | None = None) -> bool:
+    payload = load_satnogs_signal_catalogue(data_dir)
+    updated = payload.get("updated_at")
+    if not updated:
+        return True
+    try:
+        stamp = datetime.fromisoformat(str(updated).replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            return True
+        age = ((now or datetime.now(timezone.utc)) - stamp.astimezone(timezone.utc)).total_seconds()
+        return age >= refresh_after_seconds
+    except (TypeError, ValueError):
+        return True
+
+
+def refresh_satnogs_signals(data_dir: Path) -> dict[str, Any]:
+    """Fetch public active downlink records from SatNOGS DB (CC BY-SA 4.0)."""
+    base = "https://db.satnogs.org/api/"
+    headers = {"User-Agent": "ORBIT-Ground-Station/0.5 (+receive-only)"}
+
+    def fetch_all(endpoint: str, params: dict) -> list[dict]:
+        url = base + endpoint
+        results: list[dict] = []
+        for page in range(50):
+            response = requests.get(url, params=params if page == 0 else None,
+                                    timeout=30, headers=headers)
+            response.raise_for_status()
+            payload = response.json()
+            if isinstance(payload, list):
+                results.extend(item for item in payload if isinstance(item, dict))
+                break
+            if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+                raise AutonomyError(f"Unexpected SatNOGS {endpoint} response format")
+            results.extend(item for item in payload["results"] if isinstance(item, dict))
+            next_url = payload.get("next")
+            if not next_url:
+                break
+            if not str(next_url).startswith(base):
+                raise AutonomyError("SatNOGS pagination returned an unexpected host")
+            url, params = str(next_url), None
+        else:
+            raise AutonomyError(f"SatNOGS {endpoint} exceeded the 50-page safety limit")
+        return results
+
+    try:
+        satellites = fetch_all("satellites/", {"format": "json"})
+        transmitters = fetch_all("transmitters/", {"format": "json", "alive": "true"})
+    except (requests.RequestException, ValueError) as exc:
+        raise AutonomyError(f"SatNOGS signal catalogue request failed: {exc}") from exc
+
+    satellite_ids = {}
+    for satellite in satellites:
+        norad = satellite.get("norad_cat_id")
+        sat_id = satellite.get("sat_id") or satellite.get("id")
+        if norad is not None and sat_id is not None:
+            satellite_ids[str(sat_id)] = str(norad)
+
+    grouped: dict[str, list[dict]] = {}
+    refreshed = datetime.now(timezone.utc).isoformat()
+    for transmitter in transmitters:
+        if transmitter.get("alive") is False or transmitter.get("unconfirmed") is True:
+            continue
+        low, high = transmitter.get("downlink_low"), transmitter.get("downlink_high")
+        try:
+            low = float(low) if low is not None else None
+            high = float(high) if high is not None else low
+        except (TypeError, ValueError):
+            continue
+        if low is None or high is None or not math.isfinite(low) or not math.isfinite(high) or low <= 0 or high < low:
+            continue
+        satellite = transmitter.get("satellite")
+        if isinstance(satellite, dict):
+            norad = satellite.get("norad_cat_id")
+            sat_key = satellite.get("sat_id") or satellite.get("id")
+            norad = str(norad) if norad is not None else satellite_ids.get(str(sat_key))
+        else:
+            norad = transmitter.get("norad_cat_id") or satellite_ids.get(str(satellite))
+        if not norad or not str(norad).isdigit():
+            continue
+        mode = transmitter.get("mode")
+        if isinstance(mode, dict):
+            mode = mode.get("name") or mode.get("mode")
+        modulation = str(mode or "").strip().upper()
+        if not modulation:
+            continue
+        description = str(transmitter.get("description") or "")
+        polarization_match = re.search(r"\b(RHCP|LHCP|RH|LH|HORIZONTAL|VERTICAL|LINEAR)\b", description.upper())
+        polarization = polarization_match.group(1) if polarization_match else "UNSPECIFIED"
+        frequency = (low + high) / 2.0
+        uuid = str(transmitter.get("uuid") or "unknown")
+        grouped.setdefault(str(norad), []).append({
+            "frequency_hz": frequency, "modulation": modulation,
+            "polarization": polarization, "protocol": description[:80],
+            "source": f"SatNOGS DB transmitter {uuid} (CC BY-SA 4.0)",
+            "verified_at": refreshed,
+        })
+    if not grouped:
+        raise AutonomyError("SatNOGS returned no usable active downlink records; previous cache was preserved")
+    payload = {"source": "SatNOGS DB API", "license": "CC BY-SA 4.0",
+        "attribution": "Libre Space Foundation / SatNOGS DB",
+        "updated_at": refreshed, "satellites": grouped}
+    data_dir.mkdir(parents=True, exist_ok=True)
+    target = data_dir / "satnogs_signal_catalogue.json"
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    temporary.replace(target)
+    return {"updated_at": refreshed, "satellite_count": len(grouped),
+        "transmitter_count": sum(len(items) for items in grouped.values()),
+        "source": payload["source"], "license": payload["license"]}
 
 
 def save_signal_catalogue(data_dir: Path, payload: dict[str, Any]) -> dict[str, Any]:
