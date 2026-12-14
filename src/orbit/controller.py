@@ -44,8 +44,8 @@ class AutonomousMissionController:
         with self._lock:
             profile = load_equipment_profile(self.data_dir)
             if not profile.get("enabled"):
-                self._stop_automatic("Autonomous scheduling is disabled.")
                 self._manual_override = False
+                self._stop_automatic("Autonomous scheduling is disabled.")
                 return self._status
             if not profile.get("configured"):
                 self._stop_automatic("Antenna and receiver compatibility profile is not configured.")
@@ -74,8 +74,8 @@ class AutonomousMissionController:
                 if start <= current <= end:
                     active.append((end, item))
             if not active:
-                self._stop_automatic("No scheduled mission is currently inside its tracking window.")
                 self._manual_override = False
+                self._stop_automatic("No scheduled mission is currently inside its tracking window.")
                 return self._status
 
             _, mission = min(active, key=lambda pair: pair[0])
