@@ -15,7 +15,7 @@ from typing import Any
 
 SEGMENT_STATUSES = {"planned", "capturing", "captured", "partial", "failed", "interrupted", "skipped"}
 SEGMENT_TRANSITIONS = {
-    "planned": {"capturing", "skipped"},
+    "planned": {"capturing", "failed", "skipped"},
     "capturing": {"captured", "partial", "failed", "interrupted"},
     "captured": set(),
     "partial": set(),

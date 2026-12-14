@@ -23,8 +23,13 @@ class SegmentExecutionError(ValueError):
     """A pass cannot safely be started or advanced."""
 
 
-def _utc(value: datetime) -> datetime:
-    if value.tzinfo is None or value.utcoffset() is None:
+def _utc(value: datetime | str) -> datetime:
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise SegmentExecutionError("Execution timestamp must be valid ISO-8601") from exc
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         raise SegmentExecutionError("All execution timestamps must be timezone-aware")
     return value.astimezone(timezone.utc)
 
