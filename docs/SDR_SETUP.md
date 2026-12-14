@@ -12,7 +12,7 @@ Phase 3 provides:
 - Local JSON metadata and raw I/Q downloads.
 - Dashboard and REST controls for centre frequency, sample rate, capture duration, and optional gain.
 
-SatDump is detected if installed, but decoder profiles and payload-specific decoding are not yet wired into ORBIT. A successful IQ recording is not proof that a signal was received or decoded.
+SatDump can be detected and launched for offline processing of completed real RTL-SDR recordings. ORBIT records the selected pipeline, command, return code, logs, and output directory. Simulated captures are rejected because synthetic I/Q is not RF data. Pipeline compatibility is signal-specific; selecting a pipeline does not guarantee a successful decode.
 
 ## Install RTL-SDR tools on Ubuntu / Zorin OS
 
