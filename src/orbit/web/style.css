@@ -7,3 +7,5 @@
 .signal-visuals{display:grid;grid-template-columns:1fr;gap:18px;margin-top:24px}.signal-visuals h3{font-size:15px;margin:0 0 9px}.signal-visuals canvas{display:block;width:100%;height:auto;min-height:150px;border:1px solid var(--line);border-radius:8px;background:#091321}#sdr-analysis-note{font-size:11px}
 
 .observation-form input[type=checkbox]{width:auto;min-width:18px;min-height:18px;margin:8px 0 0;accent-color:var(--cyan)}.parameter-help{display:block;color:var(--muted);font-size:10px;line-height:1.5;margin:-8px 0 10px}
+
+.product-results{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:10px;background:#0b1524}.product-results h3{font-size:15px;margin:0 0 8px}.product-card{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}.product-card strong{font-size:13px}.product-card small{color:var(--muted);font:10px 'DM Mono',monospace;overflow-wrap:anywhere}.product-card img{display:block;max-width:100%;max-height:420px;object-fit:contain;object-position:left;border:1px solid var(--line);border-radius:8px;background:#070d17}
