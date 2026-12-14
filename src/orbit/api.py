@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue
+from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue, catalogue_is_stale, catalogue_is_fresh
 from orbit.autonomy import (AutonomyError, evaluate_opportunities, load_equipment_profile, load_signal_catalogue, save_equipment_profile, save_signal_catalogue, schedule_opportunities, run_autonomy_cycle, load_autonomy_status)
 from orbit.config import Settings
 from orbit.observations import (
@@ -66,12 +66,25 @@ def _autonomy_worker() -> None:
         interval = 300
     while not _autonomy_shutdown.is_set():
         try:
+            if catalogue_is_stale(settings.data_dir):
+                try:
+                    refresh_catalogue(settings.data_dir, settings.catalogue_group)
+                except CatalogueError:
+                    pass
             catalogue = load_catalogue(settings.data_dir)
-            if settings.station_configured:
+            if not catalogue_is_fresh(settings.data_dir):
+                status = {"state": "blocked", "message": "Orbital catalogue is missing or older than 24 hours; autonomous scheduling is paused.",
+                          "last_run_at": datetime.now(timezone.utc).isoformat()}
+                settings.data_dir.mkdir(parents=True, exist_ok=True)
+                (settings.data_dir / "autonomy_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
+            elif settings.station_configured:
                 run_autonomy_cycle(settings.data_dir, settings.latitude, settings.longitude,
                     settings.elevation_m, catalogue.get("satellites", []))
             else:
-                run_autonomy_cycle(settings.data_dir, 0.0, 0.0, settings.elevation_m, [])
+                status = {"state": "blocked", "message": "Configure station coordinates before autonomous scheduling.",
+                          "last_run_at": datetime.now(timezone.utc).isoformat()}
+                settings.data_dir.mkdir(parents=True, exist_ok=True)
+                (settings.data_dir / "autonomy_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
         except Exception as exc:
             status = {"state": "error", "message": str(exc)[:1000],
                       "last_run_at": datetime.now(timezone.utc).isoformat()}

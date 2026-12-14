@@ -68,3 +68,31 @@ def refresh_catalogue(data_dir: Path, group: str = "stations") -> dict[str, Any]
     temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     temporary.replace(path)
     return payload
+
+
+
+def catalogue_age_seconds(data_dir: Path, now: datetime | None = None) -> float | None:
+    """Return cached catalogue age, or None when no trustworthy timestamp exists."""
+    payload = load_catalogue(data_dir)
+    updated = payload.get("updated_at")
+    if not updated:
+        return None
+    try:
+        stamp = datetime.fromisoformat(str(updated).replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            return None
+        return max(0.0, ((now or datetime.now(timezone.utc)) - stamp.astimezone(timezone.utc)).total_seconds())
+    except (TypeError, ValueError):
+        return None
+
+
+def catalogue_is_stale(data_dir: Path, refresh_after_seconds: int = 21600,
+                       now: datetime | None = None) -> bool:
+    age = catalogue_age_seconds(data_dir, now)
+    return age is None or age >= refresh_after_seconds
+
+
+def catalogue_is_fresh(data_dir: Path, maximum_age_seconds: int = 86400,
+                       now: datetime | None = None) -> bool:
+    age = catalogue_age_seconds(data_dir, now)
+    return age is not None and age <= maximum_age_seconds

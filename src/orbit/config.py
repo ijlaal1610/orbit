@@ -39,7 +39,7 @@ class Settings:
             longitude=longitude,
             elevation_m=float(os.getenv("ORBIT_ELEVATION_M", "0")),
             data_dir=Path(os.getenv("ORBIT_DATA_DIR", "./data")),
-            catalogue_group=os.getenv("ORBIT_CELESTRAK_GROUP", "stations"),
+            catalogue_group=os.getenv("ORBIT_CELESTRAK_GROUP", "active"),
         )
 
     @property
