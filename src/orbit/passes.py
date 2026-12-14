@@ -12,10 +12,7 @@ def _satellite(record: dict[str, Any], timescale: Any) -> EarthSatellite:
     return EarthSatellite.from_omm(timescale, record, name=record.get("OBJECT_NAME", "Unknown"))
 
 
-def satellite_positions(
-    records: list[dict[str, Any]],
-    moment: datetime | None = None,
-) -> list[dict[str, Any]]:
+def satellite_positions(records: list[dict[str, Any]], moment: datetime | None = None) -> list[dict[str, Any]]:
     """Calculate current geographic sub-satellite points from OMM records."""
     moment = moment or datetime.now(timezone.utc)
     if moment.tzinfo is None:
@@ -71,9 +68,7 @@ def predict_passes(
     for record in records:
         try:
             satellite = _satellite(record, ts)
-            times, events = satellite.find_events(
-                observer, t0, t1, altitude_degrees=minimum_elevation
-            )
+            times, events = satellite.find_events(observer, t0, t1, altitude_degrees=minimum_elevation)
             current: dict[str, Any] = {}
             for time, event in zip(times, events):
                 event_time = time.utc_datetime().isoformat()
@@ -87,6 +82,8 @@ def predict_passes(
                         "name": record.get("OBJECT_NAME", "Unknown"),
                         "norad_id": str(record.get("NORAD_CAT_ID", "")),
                         "minimum_elevation_deg": minimum_elevation,
+                        "orbital_epoch": record.get("EPOCH"),
+                        "data_source": "CelesTrak GP/OMM",
                     })
                     results.append(current)
                     current = {}
