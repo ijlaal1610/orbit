@@ -257,8 +257,11 @@ def get_satdump_profile(profile_id: str) -> dict[str, Any]:
 
 def validate_profile_parameters(profile: dict[str, Any], parameters: dict[str, Any] | None) -> dict[str, Any]:
     """Validate only explicitly supported, profile-specific SatDump CLI parameters."""
-    supplied = parameters or {}
-    if not isinstance(supplied, dict):
+    if parameters is None:
+        supplied: dict[str, Any] = {}
+    elif isinstance(parameters, dict):
+        supplied = parameters
+    else:
         raise SatDumpException("parameters must be a JSON object")
     schema = {item["key"]: item for item in profile.get("parameter_schema", [])}
     unknown = sorted(set(supplied) - set(schema))
