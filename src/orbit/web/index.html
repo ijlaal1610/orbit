@@ -28,6 +28,12 @@
       <div class="mission-intelligence" aria-live="polite">
         <div class="mission-metrics" id="mission-metrics"><article><span>TOTAL MISSIONS</span><strong>—</strong></article><article><span>UPCOMING</span><strong>—</strong></article><article><span>ACTIVE</span><strong>—</strong></article><article><span>COMPLETED</span><strong>—</strong></article><article><span>MISSED</span><strong>—</strong></article></div>
         <div class="mission-next" id="mission-next"><strong>Next scheduled mission</strong><p class="muted">Loading mission intelligence…</p></div>
+        <div class="mission-calendar">
+          <div class="calendar-toolbar"><button class="tiny-button secondary" id="mission-calendar-prev" type="button" aria-label="Previous month">←</button><strong id="mission-calendar-month">Mission calendar</strong><button class="tiny-button secondary" id="mission-calendar-next" type="button" aria-label="Next month">→</button><button class="tiny-button secondary" id="mission-calendar-clear" type="button">All dates</button></div>
+          <div class="calendar-grid calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+          <div class="calendar-grid" id="mission-calendar-grid" aria-label="Mission calendar dates"></div>
+          <p class="muted" id="mission-calendar-selection">Select a date to filter the mission timeline.</p>
+        </div>
         <div class="history-heading"><h3>Mission timeline</h3><span class="muted" id="mission-timeline-caption">Recent and upcoming sessions</span></div>
         <div id="mission-timeline" class="mission-timeline"><p class="muted">Loading timeline…</p></div>
       </div>

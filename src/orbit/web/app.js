@@ -9,6 +9,9 @@ let availablePasses = [];
 const selectedPassIndexes = new Set();
 const satdumpPolling = new Set();
 let satdumpProfiles = [];
+let missionTimelineRecords = [];
+let missionCalendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let selectedMissionDate = null;
 let sdrCaptureRecords = [];
 let satdumpJobRecords = [];
 let satdumpProductRecords = [];
@@ -143,6 +146,81 @@ function toLocalInput(value) {
   return new Date(date.getTime() - offset).toISOString().slice(0,16);
 }
 
+function localDateKey(value) {
+  const date = new Date(value);
+  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+}
+
+function renderMissionCalendar() {
+  const monthLabel = $("mission-calendar-month");
+  const grid = $("mission-calendar-grid");
+  if (!monthLabel || !grid) return;
+  const year = missionCalendarMonth.getFullYear();
+  const month = missionCalendarMonth.getMonth();
+  monthLabel.textContent = missionCalendarMonth.toLocaleDateString(undefined, {month:"long",year:"numeric"});
+  grid.replaceChildren();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  for (let blank = 0; blank < firstWeekday; blank++) {
+    const spacer = document.createElement("span"); spacer.className = "calendar-blank"; spacer.setAttribute("aria-hidden","true"); grid.appendChild(spacer);
+  }
+  const countsByDate = new Map();
+  for (const mission of missionTimelineRecords) {
+    const key = localDateKey(mission.scheduled_start);
+    countsByDate.set(key, (countsByDate.get(key) || 0) + 1);
+  }
+  const today = localDateKey(new Date().toISOString());
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    const count = countsByDate.get(key) || 0;
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "calendar-day" + (count ? " has-missions" : "") + (key === selectedMissionDate ? " selected" : "") + (key === today ? " today" : "");
+    button.setAttribute("aria-label", key + (count ? ", " + count + " mission(s)" : ", no missions"));
+    const number = document.createElement("span"); number.textContent = day;
+    button.appendChild(number);
+    if (count) { const badge = document.createElement("small"); badge.textContent = count + (count === 1 ? " mission" : " missions"); button.appendChild(badge); }
+    button.addEventListener("click", () => {
+      selectedMissionDate = selectedMissionDate === key ? null : key;
+      renderMissionCalendar();
+      renderMissionTimeline();
+    });
+    grid.appendChild(button);
+  }
+  $("mission-calendar-selection").textContent = selectedMissionDate ? "Showing missions scheduled on " + selectedMissionDate + ". Select the date again or choose All dates." : "Select a date to filter the mission timeline.";
+  $("mission-calendar-clear").disabled = !selectedMissionDate;
+}
+
+function renderMissionTimeline() {
+  const timeline = $("mission-timeline");
+  timeline.replaceChildren();
+  const records = selectedMissionDate
+    ? missionTimelineRecords.filter((mission) => localDateKey(mission.scheduled_start) === selectedMissionDate)
+    : missionTimelineRecords;
+  $("mission-timeline-caption").textContent = selectedMissionDate ? records.length + " mission(s) on selected date" : records.length + " recent and upcoming session(s)";
+  if (!records.length) {
+    const empty = document.createElement("p"); empty.className = "muted";
+    empty.textContent = selectedMissionDate ? "No missions are scheduled on this date." : "Your mission timeline will appear here after the first observation is scheduled.";
+    timeline.appendChild(empty);
+    return;
+  }
+  const stateLabels = {upcoming:"Upcoming",in_window:"Scheduled window",observing:"Active",completed:"Completed",missed:"Missed",skipped:"Skipped"};
+  for (const mission of records) {
+    const item = document.createElement("article"); item.className = "timeline-item timeline-" + mission.mission_state;
+    const marker = document.createElement("span"); marker.className = "timeline-marker"; marker.setAttribute("aria-hidden","true");
+    const body = document.createElement("div"); body.className = "timeline-body";
+    const heading = document.createElement("div"); heading.className = "timeline-heading";
+    const name = document.createElement("strong"); name.textContent = mission.satellite_name + (mission.satellite_norad_id ? " · " + mission.satellite_norad_id : "");
+    const state = document.createElement("span"); state.className = "state state-" + mission.mission_state; state.textContent = stateLabels[mission.mission_state] || mission.mission_state;
+    heading.append(name,state);
+    const date = document.createElement("p"); date.className = "muted"; date.textContent = fmt(mission.scheduled_start) + " — " + fmt(mission.scheduled_end);
+    const detail = document.createElement("small"); detail.className = "provenance";
+    detail.textContent = mission.asset_count + " linked asset(s) · " + (mission.observed_start ? "Observed from " + fmt(mission.observed_start) : "No actual start recorded");
+    const open = document.createElement("button"); open.className = "tiny-button secondary"; open.textContent = "View details";
+    open.addEventListener("click", () => $("mission-card-" + mission.id)?.scrollIntoView({behavior:"smooth",block:"center"}));
+    body.append(heading,date,detail,open); item.append(marker,body); timeline.appendChild(item);
+  }
+}
+
 function renderMissionIntelligence(data) {
   const counts = data.counts || {};
   const metrics = $("mission-metrics");
@@ -177,34 +255,9 @@ function renderMissionIntelligence(data) {
     nextHost.appendChild(empty);
   }
 
-  const timeline = $("mission-timeline");
-  timeline.replaceChildren();
-  const records = data.timeline || [];
-  if (!records.length) {
-    const empty = document.createElement("p"); empty.className = "muted";
-    empty.textContent = "Your mission timeline will appear here after the first observation is scheduled.";
-    timeline.appendChild(empty);
-    return;
-  }
-  const stateLabels = {upcoming:"Upcoming",in_window:"Scheduled window",observing:"Active",completed:"Completed",missed:"Missed",skipped:"Skipped"};
-  for (const mission of records) {
-    const item = document.createElement("article"); item.className = "timeline-item timeline-" + mission.mission_state;
-    const marker = document.createElement("span"); marker.className = "timeline-marker"; marker.setAttribute("aria-hidden","true");
-    const body = document.createElement("div"); body.className = "timeline-body";
-    const heading = document.createElement("div"); heading.className = "timeline-heading";
-    const name = document.createElement("strong");
-    name.textContent = mission.satellite_name + (mission.satellite_norad_id ? " · " + mission.satellite_norad_id : "");
-    const state = document.createElement("span"); state.className = "state state-" + mission.mission_state;
-    state.textContent = stateLabels[mission.mission_state] || mission.mission_state;
-    heading.append(name,state);
-    const date = document.createElement("p"); date.className = "muted";
-    date.textContent = fmt(mission.scheduled_start) + " — " + fmt(mission.scheduled_end);
-    const detail = document.createElement("small"); detail.className = "provenance";
-    detail.textContent = mission.asset_count + " linked asset(s) · " + (mission.observed_start ? "Observed from " + fmt(mission.observed_start) : "No actual start recorded");
-    const open = document.createElement("button"); open.className = "tiny-button secondary"; open.textContent = "View details";
-    open.addEventListener("click", () => $("mission-card-" + mission.id)?.scrollIntoView({behavior:"smooth",block:"center"}));
-    body.append(heading,date,detail,open); item.append(marker,body); timeline.appendChild(item);
-  }
+  missionTimelineRecords = data.timeline || [];
+  renderMissionCalendar();
+  renderMissionTimeline();
 }
 
 async function loadObservations() {
@@ -300,6 +353,9 @@ $("observation-form").addEventListener("submit",async (event) => {
   } catch (error) { $("obs-message").textContent=error.message; } finally { button.disabled=false; }
 });
 $("status-filter").addEventListener("change",() => loadObservations().catch((error) => { $("obs-message").textContent=error.message; }));
+$("mission-calendar-prev").addEventListener("click", () => { missionCalendarMonth = new Date(missionCalendarMonth.getFullYear(), missionCalendarMonth.getMonth() - 1, 1); selectedMissionDate = null; renderMissionCalendar(); renderMissionTimeline(); });
+$("mission-calendar-next").addEventListener("click", () => { missionCalendarMonth = new Date(missionCalendarMonth.getFullYear(), missionCalendarMonth.getMonth() + 1, 1); selectedMissionDate = null; renderMissionCalendar(); renderMissionTimeline(); });
+$("mission-calendar-clear").addEventListener("click", () => { selectedMissionDate = null; renderMissionCalendar(); renderMissionTimeline(); });
 initGlobe(); loadStatus();
 
 
