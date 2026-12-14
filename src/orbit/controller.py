@@ -37,7 +37,7 @@ class AutonomousMissionController:
                 self._active_observation_id = None
             if self.receiver_automation:
                 receiver_state = self.receiver_automation.status().get("state")
-                if receiver_state in {"queued", "capturing"}:
+                if receiver_state in {"queued", "capturing", "segment_ready", "decoding"}:
                     self.receiver_automation.stop("Receiver capture stopped by manual operator override.")
             self._status = {"state": "manual_override", "active_observation_id": None,
                 "hardware_connected": False,
@@ -147,7 +147,7 @@ class AutonomousMissionController:
             self.tracker.stop(reason)
         self._active_observation_id = None
         receiver_status = self.receiver_automation.status() if self.receiver_automation else {"state": "disabled"}
-        if self.receiver_automation and receiver_status.get("state") in {"queued", "capturing"}:
+        if self.receiver_automation and receiver_status.get("state") in {"queued", "capturing", "segment_ready", "decoding"}:
             receiver_status = self.receiver_automation.stop(reason)
         if not self._manual_override:
             self._status = {"state": "idle", "active_observation_id": None,

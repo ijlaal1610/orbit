@@ -17,7 +17,7 @@ from orbit.tracking import doppler_corrected_frequency_hz
 from orbit.observations import link_observation_asset
 from orbit.sdr import MAX_CAPTURE_BYTES, SDRException, discover_devices
 from orbit.satdump import SatDumpException
-from orbit.satdump_products import list_products
+from orbit.satdump_products import list_products\nfrom orbit.segment_runner import SegmentCaptureCoordinator, SegmentExecutionError\nfrom orbit.segment_store import SegmentLedger, SegmentLedgerError\nfrom orbit.decoder_worker import SatDumpQueueWorker
 
 
 NOAA_NORAD_TO_NUMBER = {
@@ -55,7 +55,7 @@ class ReceiverAutomation:
         self.data_dir = data_dir
         self.capture_manager = capture_manager
         self.satdump_manager = satdump_manager
-        self._lock = threading.RLock()
+        self._lock = threading.RLock()\n        self._segment_ledger = SegmentLedger(self.data_dir)\n        self._segment_ledger.recover_after_restart()\n        self._segment_runner: SegmentCaptureCoordinator | None = None\n        self._decoder_worker = SatDumpQueueWorker(\n            self.data_dir, self.capture_manager, self.satdump_manager, self._segment_ledger\n        )
         self._last_device_scan = 0.0
         self._device_scan: dict[str, Any] | None = None
         self._observation_id: int | None = None
@@ -102,110 +102,114 @@ class ReceiverAutomation:
         current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
         with self._lock:
             profile = load_receiver_profile(self.data_dir)
+            equipment = load_equipment_profile(self.data_dir)
+
             if not profile.get("enabled") or not profile.get("configured"):
-                if self._capture_id:
-                    return self.stop("Automatic receiver capture was disabled while a capture was running.")
-                if self._satdump_job_id:
-                    return self._poll_satdump_job()
-                self._status = {"state": "disabled", "message": "Automatic SDR capture is disabled or not configured.",
-                                "hardware_connected": False}
+                if self._segment_runner and self._segment_runner.observation_id is not None:
+                    self._segment_runner.stop("receiver_disabled")
+                self._status = {
+                    "state": "disabled",
+                    "message": "Automatic SDR capture is disabled or not configured.",
+                    "hardware_connected": False,
+                    "decoder_worker": self._decoder_worker.status(),
+                }
+                self._save_status()
+                return dict(self._status)
+            if not equipment.get("configured"):
+                if self._segment_runner and self._segment_runner.observation_id is not None:
+                    self._segment_runner.stop("equipment_profile_unconfigured")
+                self._status = {"state": "blocked", "hardware_connected": False,
+                    "message": "Antenna and receiver compatibility profile must be configured before automatic capture."}
                 self._save_status()
                 return dict(self._status)
 
-            equipment = load_equipment_profile(self.data_dir)
-            if not equipment.get("configured"):
-                self._status = {"state": "blocked", "hardware_connected": False,
-                                "message": "Antenna and receiver compatibility profile must be configured before automatic capture."}
-                self._save_status()
-                return dict(self._status)
             observation_id = int(mission["id"])
             if self._last_completed_observation_id == observation_id:
+                decode = self._decoder_worker.tick()
+                self._status.update({"decoder_worker": decode})
+                if decode.get("state") == "processing":
+                    self._status["state"] = "decoding"
+                self._save_status()
                 return dict(self._status)
-            if self._observation_id is not None and self._observation_id != observation_id:
-                if self._capture_id:
-                    self.stop("Mission changed while a receiver job was active.")
-                    return dict(self._status)
-                if self._satdump_job_id:
-                    previous = self._poll_satdump_job()
-                    if previous.get("state") == "decoding":
-                        return previous
-                self._reset_pipeline()
 
-            if self._capture_id:
-                return self._poll_capture(mission, profile)
-
-            if self._satdump_job_id:
-                status = self._poll_satdump_job()
-                if status.get("state") == "decoding":
-                    return status
-                self._reset_pipeline()
-                return status
+            if self._segment_runner and self._segment_runner.observation_id not in {None, observation_id}:
+                self._segment_runner.stop("mission_changed")
+                self._segment_runner = None
 
             devices = self._scan_devices()
             rtl_devices = [device for device in devices.get("devices", [])
                            if device.get("backend") == "rtl_sdr"]
-            if not devices.get("tools", {}).get("rtl_sdr") or not rtl_devices:
-                self._status = {
-                    "state": "hardware_unavailable", "hardware_connected": False,
-                    "message": "Automatic capture requires rtl_sdr, rtl_test, and a detected RTL-SDR receiver. No simulated capture will be substituted.",
-                    "device_warnings": devices.get("warnings", []),
-                }
-                self._save_status()
-                return dict(self._status)
-
-            try:
-                nominal_frequency = float(signal["frequency_hz"])
-                doppler = {"nominal_frequency_hz": nominal_frequency,
-                           "corrected_frequency_hz": nominal_frequency,
-                           "doppler_offset_hz": 0.0, "range_rate_km_s": 0.0}
-                if record is not None and station is not None:
-                    doppler = doppler_corrected_frequency_hz(
-                        record, nominal_frequency, station[0], station[1], station[2], current
-                    )
-                frequency = int(round(doppler["corrected_frequency_hz"]))
-                equipment = load_equipment_profile(self.data_dir)
-                if not _in_band(frequency, equipment.get("antenna_bands_hz", [])):
-                    raise SDRException("Doppler-corrected frequency falls outside the configured antenna band")
-                if not _in_band(frequency, equipment.get("receiver_bands_hz", [])):
-                    raise SDRException("Doppler-corrected frequency falls outside the configured receiver band")
-                sample_rate = int(profile["sample_rate"])
-                remaining = max(0, int((pass_end - current).total_seconds()))
-                size_limited_duration = MAX_CAPTURE_BYTES // (sample_rate * 2)
-                duration = min(remaining, int(profile["maximum_duration_seconds"]),
-                               int(size_limited_duration), 900)
-                if duration < 10:
-                    self._status = {"state": "window_too_short", "hardware_connected": True,
-                        "message": "Less than ten seconds remain in this pass; automatic capture was not started."}
+            if self._segment_runner is None or self._segment_runner.observation_id is None:
+                if not devices.get("tools", {}).get("rtl_sdr") or not rtl_devices:
+                    self._status = {
+                        "state": "hardware_unavailable", "hardware_connected": False,
+                        "message": "Automatic capture requires rtl_sdr, rtl_test, and a detected RTL-SDR receiver. No simulated capture will be substituted.",
+                        "device_warnings": devices.get("warnings", []),
+                    }
                     self._save_status()
                     return dict(self._status)
-                decoder_profile, decoder_parameters = resolve_decoder_profile(
-                    satellite_name, str(mission.get("satellite_norad_id") or ""), signal
-                )
-                capture = self.capture_manager.start({
-                    "backend": "rtl_sdr", "frequency_hz": frequency,
-                    "sample_rate": sample_rate, "duration_seconds": duration,
-                    "gain_db": profile.get("gain_db"),
-                    "frequency_correction_ppm": profile.get("frequency_correction_ppm", 0),
-                })
-                self._observation_id = observation_id
-                self._capture_id = capture["id"]
-                self._decoder_profile_id = decoder_profile
-                self._decoder_parameters = decoder_parameters
-                self._capture_truncated = duration < remaining
-                self._status = {
-                    "state": "capturing", "hardware_connected": True,
-                    "observation_id": observation_id, "capture_id": capture["id"],
-                    "frequency_hz": frequency, "nominal_frequency_hz": nominal_frequency,
-                    "doppler_offset_hz": round(doppler["doppler_offset_hz"], 2),
-                    "range_rate_km_s": round(doppler["range_rate_km_s"], 6),
-                    "sample_rate": sample_rate,
-                    "duration_seconds": duration, "truncated": self._capture_truncated,
-                    "decoder_profile": decoder_profile,
-                    "message": "Real RTL-SDR capture started for the scheduled satellite pass.",
-                }
-            except (KeyError, TypeError, ValueError, SDRException) as exc:
-                self._status = {"state": "error", "hardware_connected": bool(rtl_devices),
-                                "message": f"Automatic capture could not start: {exc}"}
+                try:
+                    decoder_profile, decoder_parameters = resolve_decoder_profile(
+                        satellite_name, str(mission.get("satellite_norad_id") or ""), signal
+                    )
+                    pass_start = datetime.fromisoformat(
+                        str(mission["scheduled_start"]).replace("Z", "+00:00")
+                    )
+                    self._segment_runner = SegmentCaptureCoordinator(
+                        self.data_dir, self.capture_manager, self._segment_ledger
+                    )
+                    segment_state = self._segment_runner.start(
+                        mission, signal, satellite_name, pass_start, pass_end,
+                        profile, equipment, now=current, record=record, station=station,
+                        decoder_profile_id=decoder_profile,
+                        decoder_parameters=decoder_parameters,
+                    )
+                    self._observation_id = observation_id
+                except (KeyError, TypeError, ValueError, SDRException, SegmentExecutionError,
+                        SegmentLedgerError) as exc:
+                    self._segment_runner = None
+                    self._status = {"state": "error", "hardware_connected": bool(rtl_devices),
+                                    "message": f"Segmented capture could not start: {exc}"}
+                    self._save_status()
+                    return dict(self._status)
+            else:
+                try:
+                    segment_state = self._segment_runner.tick(current)
+                except (KeyError, TypeError, ValueError, SDRException, SegmentExecutionError,
+                        SegmentLedgerError) as exc:
+                    segment_state = self._segment_runner.status(
+                        f"Segment execution requires operator review: {exc}"
+                    )
+
+            decode_state = self._decoder_worker.tick()
+            if segment_state.get("state") in {"complete", "stopped"}:
+                self._last_completed_observation_id = observation_id
+            worker_state = decode_state.get("state")
+            if worker_state == "processing":
+                state = "decoding"
+            elif segment_state.get("state") == "capturing":
+                state = "capturing"
+            elif segment_state.get("state") == "complete":
+                state = "capture_complete" if worker_state == "idle" else worker_state
+            elif segment_state.get("state") == "stopped":
+                state = "stopped"
+            else:
+                state = segment_state.get("state", "segment_ready")
+
+            self._status = {
+                "state": state,
+                "hardware_connected": bool(rtl_devices),
+                "observation_id": observation_id,
+                "segments": segment_state.get("segments", []),
+                "segment_index": segment_state.get("segment_index"),
+                "segment_count": segment_state.get("segment_count", 0),
+                "decoder_queue": segment_state.get("decoder_queue", []),
+                "decoder_worker": decode_state,
+                "capture_state": segment_state.get("state"),
+                "message": segment_state.get("message", "Autonomous segmented receiver is active."),
+            }
+            if decode_state.get("state") in {"failed", "interrupted"}:
+                self._status["decoder_message"] = decode_state.get("message")
             self._save_status()
             return dict(self._status)
 
