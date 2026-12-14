@@ -281,7 +281,7 @@ class ReceiverAutomation:
                     while capture.get("status") in {"queued", "capturing"} and time.monotonic() < deadline:
                         time.sleep(0.05)
                         capture = self.capture_manager.get(self._capture_id)
-                    if capture.get("status") == "stopped" and self._observation_id is not None:
+                    if capture.get("status") in {"stopped", "completed"} and self._observation_id is not None:
                         link_observation_asset(self.data_dir, self._observation_id, "capture", self._capture_id)
                 except (KeyError, ValueError, TypeError):
                     pass
