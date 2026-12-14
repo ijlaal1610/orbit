@@ -3,7 +3,7 @@ import time
 import pytest
 
 from orbit.sdr import CaptureManager, SDRException, _validate_config
-from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles
+from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles, validate_profile_parameters
 
 
 def test_capture_config_limits_frequency_and_size():
@@ -112,7 +112,7 @@ def test_satdump_builds_safe_offline_command(tmp_path, monkeypatch):
 
     monkeypatch.setattr(satdump_module.subprocess, "run", fake_run)
     manager = SatDumpManager(tmp_path)
-    job = manager.start(stub, "capture-id", "noaa_apt", profile_id="noaa_apt")
+    job = manager.start(stub, "capture-id", "noaa_apt", profile_id="noaa_apt", parameters={"satellite_number": "19", "align_timestamps": True})
     deadline = time.time() + 3
     while time.time() < deadline:
         job = manager.get(job["id"])
@@ -122,6 +122,9 @@ def test_satdump_builds_safe_offline_command(tmp_path, monkeypatch):
     assert job["status"] == "completed", job.get("error")
     assert job["profile_id"] == "noaa_apt"
     assert job["profile_name"] == "NOAA APT"
+    assert job["parameters"] == {"satellite_number": "19", "align_timestamps": True}
+    assert "--satellite_number=19" in commands[0]
+    assert "--align_timestamps=True" in commands[0]
     assert commands[0][:4] == ["/usr/bin/satdump", "pipeline", "noaa_apt", "baseband"]
     assert "--baseband_format" in commands[0]
     assert commands[0][commands[0].index("--baseband_format") + 1] == "cu8"
@@ -148,3 +151,17 @@ def test_satdump_rejects_profile_pipeline_mismatch(tmp_path, monkeypatch):
     manager = SatDumpManager(tmp_path)
     with pytest.raises(SatDumpException, match="does not match"):
         manager.start(_RealCaptureStub(), "capture-id", "noaa_apt", profile_id="meteor_m2_lrpt")
+
+
+def test_satdump_profile_parameters_are_validated():
+    profile = get_satdump_profile("noaa_apt")
+    assert validate_profile_parameters(profile, {"satellite_number": "18", "max_crop_stddev": 400}) == {
+        "satellite_number": "18",
+        "max_crop_stddev": 400,
+    }
+    with pytest.raises(SatDumpException, match="must be one of"):
+        validate_profile_parameters(profile, {"satellite_number": "99"})
+    with pytest.raises(SatDumpException, match="outside the permitted range"):
+        validate_profile_parameters(profile, {"max_crop_stddev": 20000})
+    with pytest.raises(SatDumpException, match="Unsupported parameter"):
+        validate_profile_parameters(profile, {"not_a_pipeline_option": True})
