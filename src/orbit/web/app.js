@@ -6,6 +6,9 @@ let viewer = null;
 let searchTimer = null;
 let selectedOrbitalEpoch = null;\nconst satdumpPolling = new Set();
 let satdumpProfiles = [];
+let sdrCaptureRecords = [];
+let satdumpJobRecords = [];
+let satdumpProductRecords = [];
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -86,7 +89,8 @@ function toLocalInput(value) {
 
 async function loadObservations() {
   const status = $("status-filter").value;
-  const data = await api(`/api/observations?limit=200${status ? `&status=${encodeURIComponent(status)}` : ""}`);
+  const [data, assetData] = await Promise.all([api(`/api/observations?limit=200${status ? `&status=${encodeURIComponent(status)}` : ""}`), api("/api/observation-assets")]);
+  const linkedAssets = assetData.assets || [];
   $("observation-count").textContent = data.count;
   const host = $("observation-list"); host.replaceChildren();
   if (!data.observations.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "No sessions match this filter. Schedule an observation above."; host.appendChild(p); return; }
@@ -105,7 +109,44 @@ async function loadObservations() {
     for (const state of ["planned","observing","completed","skipped"]) { const option = document.createElement("option"); option.value = state; option.textContent = state[0].toUpperCase()+state.slice(1); option.selected = item.status === state; statusSelect.appendChild(option); }
     statusSelect.addEventListener("change", () => { const patch = {status:statusSelect.value}; if (statusSelect.value === "observing" && !item.observed_start) patch.observed_start = new Date().toISOString(); if (statusSelect.value === "completed" && !item.observed_end) patch.observed_end = new Date().toISOString(); updateObservation(item.id,patch); });
     const edit = document.createElement("button"); edit.className = "tiny-button secondary"; edit.textContent = "Edit notes"; edit.addEventListener("click", async () => { const next = window.prompt("Update observation notes", item.notes || ""); if (next !== null) await updateObservation(item.id,{notes:next}); });
-    controls.append(statusSelect,edit); card.appendChild(controls); host.appendChild(card);
+    controls.append(statusSelect,edit); card.appendChild(controls);
+
+    const assetPanel = document.createElement("div"); assetPanel.className = "observation-assets";
+    const assetHeading = document.createElement("strong"); assetHeading.textContent = "Linked recordings and products"; assetPanel.appendChild(assetHeading);
+    const attached = linkedAssets.filter((asset) => asset.observation_id === item.id);
+    if (attached.length) {
+      for (const asset of attached) {
+        const row = document.createElement("div"); row.className = "asset-link-row";
+        const label = document.createElement("span");
+        label.textContent = asset.asset_type === "product" ? ("Product · " + asset.asset_id + " · " + asset.relative_path) : ((asset.asset_type === "capture" ? "Capture" : "SatDump job") + " · " + asset.asset_id);
+        row.appendChild(label);
+        const remove = document.createElement("button"); remove.className = "tiny-button secondary"; remove.textContent = "Remove";
+        remove.addEventListener("click", async () => { try { await api("/api/observations/" + item.id + "/assets/" + asset.id, {method:"DELETE"}); await loadObservations(); } catch (error) { $("obs-message").textContent = error.message; } });
+        row.appendChild(remove); assetPanel.appendChild(row);
+      }
+    } else {
+      const empty = document.createElement("small"); empty.className = "muted"; empty.textContent = "No recordings or decoder products linked."; assetPanel.appendChild(empty);
+    }
+    const attachRow = document.createElement("div"); attachRow.className = "asset-attach-row";
+    const assetSelect = document.createElement("select"); assetSelect.setAttribute("aria-label", "Choose a capture or SatDump product to attach");
+    const emptyOption = document.createElement("option"); emptyOption.value = ""; emptyOption.textContent = "Attach a recording or product…"; assetSelect.appendChild(emptyOption);
+    for (const capture of sdrCaptureRecords.filter((record) => ["completed","stopped"].includes(record.status))) {
+      const option = document.createElement("option"); option.value = JSON.stringify({asset_type:"capture",asset_id:capture.id});
+      option.textContent = "Capture · " + capture.id + " · " + (capture.frequency_hz / 1e6).toFixed(3) + " MHz" + (capture.backend === "simulated" ? " · SIMULATED" : ""); assetSelect.appendChild(option);
+    }
+    for (const job of satdumpJobRecords.filter((record) => ["completed","failed"].includes(record.status))) {
+      const option = document.createElement("option"); option.value = JSON.stringify({asset_type:"satdump_job",asset_id:job.id});
+      option.textContent = "SatDump job · " + job.id + " · " + (job.profile_name || job.pipeline_id); assetSelect.appendChild(option);
+    }
+    for (const product of satdumpProductRecords) {
+      const option = document.createElement("option"); option.value = JSON.stringify({asset_type:"product",asset_id:product.job_id,relative_path:product.relative_path});
+      option.textContent = "Product · " + product.job_id + " · " + product.relative_path; assetSelect.appendChild(option);
+    }
+    const attach = document.createElement("button"); attach.className = "tiny-button"; attach.textContent = "Attach"; attach.disabled = assetSelect.options.length === 1;
+    attach.addEventListener("click", async () => { if (!assetSelect.value) return; try { await api("/api/observations/" + item.id + "/assets", {method:"POST",headers:{"Content-Type":"application/json"},body:assetSelect.value}); await loadObservations(); } catch (error) { $("obs-message").textContent = error.message; } });
+    attachRow.append(assetSelect,attach); assetPanel.appendChild(attachRow);
+    card.appendChild(assetPanel);
+    host.appendChild(card);
   }
 }
 
@@ -155,6 +196,7 @@ async function scanSdrDevices() {
 
 async function loadSdrCaptures() {
   const data = await api("/api/sdr/captures");
+  sdrCaptureRecords = data.captures || [];
   const host = $("sdr-captures"); host.replaceChildren();
   const eligible = data.captures.filter((capture) => capture.backend === "rtl_sdr" && ["completed","stopped"].includes(capture.status));
   const captureSelect = $("satdump-capture");
@@ -319,7 +361,14 @@ async function loadSatdumpStatus() {
 }
 
 async function loadSatdumpJobs() {
-  const data = await api("/api/satdump/jobs"); const host = $("satdump-jobs"); host.replaceChildren();
+  const data = await api("/api/satdump/jobs");
+  satdumpJobRecords = data.jobs || [];
+  satdumpProductRecords = [];
+  for (const job of satdumpJobRecords.filter((item) => ["completed","failed"].includes(item.status))) {
+    try { const productData = await api("/api/satdump/jobs/" + encodeURIComponent(job.id) + "/products"); for (const product of productData.products || []) satdumpProductRecords.push({...product,job_id:job.id}); }
+    catch (_) { /* Failed jobs may not have an output directory. */ }
+  }
+  const host = $("satdump-jobs"); host.replaceChildren();
   if (!data.jobs.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "No decoder jobs yet."; host.appendChild(p); return; }
   for (const job of data.jobs) {
     const card = document.createElement("article"); card.className = "observation-card";
