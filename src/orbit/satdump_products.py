@@ -34,8 +34,11 @@ def _job_output_dir(job_dir: Path, job_id: str) -> Path:
     if not JOB_ID_PATTERN.fullmatch(job_id):
         raise ValueError("Invalid SatDump job identifier")
     root = job_dir.resolve()
-    output = (root / f"job-{job_id}").resolve()
-    if output.parent != root or not output.is_dir() or output.is_symlink():
+    candidate = root / f"job-{job_id}"
+    if candidate.is_symlink():
+        raise FileNotFoundError("SatDump output directory not found")
+    output = candidate.resolve()
+    if output.parent != root or not output.is_dir():
         raise FileNotFoundError("SatDump output directory not found")
     return output
 
@@ -94,9 +97,11 @@ def resolve_image_product(job_dir: Path, job_id: str, relative_path: str) -> tup
         raise ValueError("Invalid product path")
     if "\\" in relative_path:
         raise ValueError("Invalid product path")
-    candidate = output.joinpath(*candidate_name.parts)
-    if candidate.is_symlink():
-        raise FileNotFoundError("Product not found")
+    candidate = output
+    for part in candidate_name.parts:
+        candidate = candidate / part
+        if candidate.is_symlink():
+            raise FileNotFoundError("Product not found")
     try:
         resolved = candidate.resolve(strict=True)
         resolved.relative_to(output)
