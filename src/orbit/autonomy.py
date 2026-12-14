@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from orbit.passes import predict_passes
+from orbit.tracking import satellite_pointing
 
 
 class AutonomyError(ValueError):
@@ -174,9 +175,11 @@ def evaluate_opportunities(records: list[dict], latitude: float, longitude: floa
         setting = datetime.fromisoformat(item["set"].replace("Z", "+00:00"))
         culmination = datetime.fromisoformat(item["culmination"].replace("Z", "+00:00"))
         duration = max(0, (setting-rise).total_seconds())
-        score = round(float(item.get("maximum_elevation_deg", item.get("culmination_elevation_deg", 0))) if "maximum_elevation_deg" in item else 0, 2)
+        peak_pointing = satellite_pointing(record, latitude, longitude, elevation_m, culmination)
+        score = round(max(0.0, peak_pointing["elevation_deg"]) * 10 + min(duration / 60, 30), 2)
         candidates.append({**item, "satellite_name": record.get("OBJECT_NAME", item.get("name", "Unknown")),
             "compatible_signals": compatible, "duration_seconds": round(duration),
+            "maximum_elevation_deg": peak_pointing["elevation_deg"],
             "score": round(score * 10 + min(duration / 60, 30), 2),
             "compatibility": "verified against configured bands and curated signal metadata"})
     candidates.sort(key=lambda c: (c["rise"], -c["score"]))
@@ -195,6 +198,7 @@ def schedule_opportunities(data_dir: Path, evaluation: dict, profile: dict) -> d
             "name": candidate["satellite_name"], "norad_id": candidate["norad_id"],
             "rise": candidate["rise"], "culmination": candidate["culmination"],
             "set": candidate["set"], "orbital_epoch": candidate.get("orbital_epoch"),
+            "minimum_elevation_deg": candidate.get("minimum_elevation_deg", 10),
             "data_source": candidate.get("data_source", "CelesTrak GP/OMM"),
         })
     return create_observations_from_passes(data_dir, passes)

@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 
 from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue
+from orbit.autonomy import (AutonomyError, evaluate_opportunities, load_equipment_profile, load_signal_catalogue, save_equipment_profile, save_signal_catalogue, schedule_opportunities)
 from orbit.config import Settings
 from orbit.observations import (
     create_observation,
@@ -435,6 +436,68 @@ def satdump_job_product_image(job_id: str, relative_path: str) -> FileResponse:
         raise HTTPException(status_code=404, detail="Product not found") from exc
     return FileResponse(path, media_type=media_type, filename=path.name)
 
+
+
+@app.get("/api/autonomy/profile")
+def autonomy_profile() -> dict:
+    """Return the configured receive-only equipment profile."""
+    return load_equipment_profile(settings.data_dir)
+
+
+@app.put("/api/autonomy/profile")
+def autonomy_profile_update(payload: dict) -> dict:
+    try:
+        return save_equipment_profile(settings.data_dir, payload)
+    except AutonomyError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/autonomy/signals")
+def autonomy_signals() -> dict:
+    """Return operator-curated satellite receive-signal metadata."""
+    return load_signal_catalogue(settings.data_dir)
+
+
+@app.put("/api/autonomy/signals")
+def autonomy_signals_update(payload: dict) -> dict:
+    try:
+        return save_signal_catalogue(settings.data_dir, payload)
+    except AutonomyError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/autonomy/evaluate")
+def autonomy_evaluate(hours: float = Query(default=48, gt=0, le=168)) -> dict:
+    """Rank upcoming passes that match explicit station and signal capabilities."""
+    if not settings.station_configured:
+        raise HTTPException(status_code=409, detail="Configure station coordinates before autonomous planning.")
+    profile = load_equipment_profile(settings.data_dir)
+    catalogue = load_catalogue(settings.data_dir)
+    try:
+        return evaluate_opportunities(catalogue.get("satellites", []),
+            settings.latitude, settings.longitude, settings.elevation_m, profile,
+            load_signal_catalogue(settings.data_dir), hours=hours)
+    except (AutonomyError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/autonomy/schedule")
+def autonomy_schedule() -> dict:
+    """Schedule compatible opportunities only when the operator has enabled autonomy."""
+    profile = load_equipment_profile(settings.data_dir)
+    if not profile.get("enabled"):
+        raise HTTPException(status_code=409, detail="Autonomous scheduling is disabled in the equipment profile.")
+    evaluation = autonomy_evaluate()
+    if not evaluation.get("candidates"):
+        return {"created": [], "duplicates": [], "created_count": 0,
+                "duplicate_count": 0, "blocked_reason": evaluation.get("blocked_reason")}
+    try:
+        result = schedule_opportunities(settings.data_dir, evaluation, profile)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {**result, "created_count": len(result["created"]),
+            "duplicate_count": len(result["duplicates"]),
+            "eligible_count": evaluation["eligible_count"]}
 
 
 @app.post("/api/mount/track")
