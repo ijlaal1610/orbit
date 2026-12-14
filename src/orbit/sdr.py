@@ -7,7 +7,6 @@ synthetic bytes only and must never be mistaken for a radio recording.
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import threading
