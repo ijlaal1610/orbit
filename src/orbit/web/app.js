@@ -4,7 +4,7 @@ const fmt = (value) => value ? new Date(value).toLocaleString() : "—";
 const toIso = (value) => value ? new Date(value).toISOString() : null;
 let viewer = null;
 let searchTimer = null;
-let selectedOrbitalEpoch = null;
+let selectedOrbitalEpoch = null;\nconst satdumpPolling = new Set();
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -268,7 +268,7 @@ async function loadSatdumpJobs() {
     if (job.stderr) { const stderr = document.createElement("small"); stderr.className = "error"; stderr.textContent = job.stderr.slice(-1200); card.appendChild(stderr); }
     if (job.stdout) { const stdout = document.createElement("small"); stdout.textContent = job.stdout.slice(-1200); card.appendChild(stdout); }
     host.appendChild(card);
-    if (["queued","processing"].includes(job.status)) window.setTimeout(() => pollSatdumpJob(job.id), 1000);
+    if (["queued","processing"].includes(job.status) && !satdumpPolling.has(job.id)) { satdumpPolling.add(job.id); window.setTimeout(() => pollSatdumpJob(job.id), 1000); }
   }
 }
 
