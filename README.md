@@ -72,6 +72,7 @@ The API starts without a configured station. To calculate passes, edit `.env` an
 - `POST /api/catalogue/refresh` — retrieve a public CelesTrak catalogue.
 - `GET /api/passes?norad_id=25544&hours=24` — predict passes for a satellite.
 - `GET /api/observations?status=planned&limit=200` — list observation sessions.
+- `GET /api/observations/intelligence?limit=100` — mission counts, next scheduled session, linked-asset totals, and a derived-state timeline (including overdue planned sessions).
 - `GET /api/observation-assets` — list recordings and decoder products linked to sessions.
 - `GET /api/observations/{id}/assets` — list assets attached to one session.
 - `POST /api/observations/{id}/assets` — attach a completed capture, SatDump job, or individual product.

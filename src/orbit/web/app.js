@@ -143,15 +143,80 @@ function toLocalInput(value) {
   return new Date(date.getTime() - offset).toISOString().slice(0,16);
 }
 
+function renderMissionIntelligence(data) {
+  const counts = data.counts || {};
+  const metrics = $("mission-metrics");
+  metrics.replaceChildren();
+  for (const [label, value] of [
+    ["TOTAL MISSIONS", counts.total || 0], ["UPCOMING", counts.upcoming || 0],
+    ["ACTIVE", counts.active || 0], ["COMPLETED", counts.completed || 0],
+    ["MISSED", counts.missed || 0]
+  ]) {
+    const card = document.createElement("article");
+    const caption = document.createElement("span"); caption.textContent = label;
+    const number = document.createElement("strong"); number.textContent = value.toLocaleString();
+    card.append(caption, number); metrics.appendChild(card);
+  }
+
+  const nextHost = $("mission-next");
+  nextHost.replaceChildren();
+  const nextTitle = document.createElement("strong"); nextTitle.textContent = "Next scheduled mission";
+  nextHost.appendChild(nextTitle);
+  if (data.next_observation) {
+    const next = data.next_observation;
+    const name = document.createElement("p"); name.className = "mission-next-name";
+    name.textContent = next.satellite_name + (next.satellite_norad_id ? " · NORAD " + next.satellite_norad_id : "");
+    const time = document.createElement("p"); time.className = "muted";
+    time.textContent = fmt(next.scheduled_start) + " — " + fmt(next.scheduled_end);
+    const open = document.createElement("button"); open.className = "tiny-button"; open.textContent = "Open mission details";
+    open.addEventListener("click", () => $("mission-card-" + next.id)?.scrollIntoView({behavior:"smooth",block:"center"}));
+    nextHost.append(name, time, open);
+  } else {
+    const empty = document.createElement("p"); empty.className = "muted";
+    empty.textContent = "No future planned mission. Schedule a pass or create a session above.";
+    nextHost.appendChild(empty);
+  }
+
+  const timeline = $("mission-timeline");
+  timeline.replaceChildren();
+  const records = data.timeline || [];
+  if (!records.length) {
+    const empty = document.createElement("p"); empty.className = "muted";
+    empty.textContent = "Your mission timeline will appear here after the first observation is scheduled.";
+    timeline.appendChild(empty);
+    return;
+  }
+  const stateLabels = {upcoming:"Upcoming",in_window:"Scheduled window",observing:"Active",completed:"Completed",missed:"Missed",skipped:"Skipped"};
+  for (const mission of records) {
+    const item = document.createElement("article"); item.className = "timeline-item timeline-" + mission.mission_state;
+    const marker = document.createElement("span"); marker.className = "timeline-marker"; marker.setAttribute("aria-hidden","true");
+    const body = document.createElement("div"); body.className = "timeline-body";
+    const heading = document.createElement("div"); heading.className = "timeline-heading";
+    const name = document.createElement("strong");
+    name.textContent = mission.satellite_name + (mission.satellite_norad_id ? " · " + mission.satellite_norad_id : "");
+    const state = document.createElement("span"); state.className = "state state-" + mission.mission_state;
+    state.textContent = stateLabels[mission.mission_state] || mission.mission_state;
+    heading.append(name,state);
+    const date = document.createElement("p"); date.className = "muted";
+    date.textContent = fmt(mission.scheduled_start) + " — " + fmt(mission.scheduled_end);
+    const detail = document.createElement("small"); detail.className = "provenance";
+    detail.textContent = mission.asset_count + " linked asset(s) · " + (mission.observed_start ? "Observed from " + fmt(mission.observed_start) : "No actual start recorded");
+    const open = document.createElement("button"); open.className = "tiny-button secondary"; open.textContent = "View details";
+    open.addEventListener("click", () => $("mission-card-" + mission.id)?.scrollIntoView({behavior:"smooth",block:"center"}));
+    body.append(heading,date,detail,open); item.append(marker,body); timeline.appendChild(item);
+  }
+}
+
 async function loadObservations() {
   const status = $("status-filter").value;
-  const [data, assetData] = await Promise.all([api(`/api/observations?limit=200${status ? `&status=${encodeURIComponent(status)}` : ""}`), api("/api/observation-assets")]);
+  const [data, assetData, intelligence] = await Promise.all([api(`/api/observations?limit=200${status ? `&status=${encodeURIComponent(status)}` : ""}`), api("/api/observation-assets"), api("/api/observations/intelligence?limit=100")]);
+  renderMissionIntelligence(intelligence);
   const linkedAssets = assetData.assets || [];
   $("observation-count").textContent = data.count;
   const host = $("observation-list"); host.replaceChildren();
   if (!data.observations.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "No sessions match this filter. Schedule an observation above."; host.appendChild(p); return; }
   for (const item of data.observations) {
-    const card = document.createElement("article"); card.className = "observation-card";
+    const card = document.createElement("article"); card.className = "observation-card"; card.id = "mission-card-" + item.id;
     const heading = document.createElement("div"); heading.className = "observation-title";
     const title = document.createElement("strong"); title.textContent = item.satellite_name + (item.satellite_norad_id ? ` · NORAD ${item.satellite_norad_id}` : "");
     const badge = document.createElement("span"); badge.className = `state state-${item.status}`; badge.textContent = item.status;

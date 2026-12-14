@@ -27,7 +27,10 @@
 - [x] Observation history and status filtering in the dashboard.
 - [x] Export observation history as CSV and JSON.
 - [x] Add reviewed batch scheduling from predicted passes with duplicate prevention.
-- [ ] Add richer event timeline and observation attachments.
+- [x] Add chronological mission timeline with upcoming, active, completed, skipped, and derived missed states.
+- [x] Add mission intelligence summary and next-session overview.
+- [x] Surface linked recording/product counts in the mission timeline and connect timeline entries to full mission details.
+- [x] Preserve stored observation status when deriving a missed state; no automatic status mutation.
 
 ## Phase 3 — Receive-only payloads
 - [x] SDR device discovery and capability reporting (SoapySDR and RTL-SDR CLI probe).

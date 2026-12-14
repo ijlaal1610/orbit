@@ -6,6 +6,7 @@ from orbit.observations import (
     create_observation,
     create_observations_from_passes,
     export_observations,
+    get_observation_intelligence,
     list_observations,
     link_observation_asset,
     list_all_observation_assets,
@@ -170,3 +171,43 @@ def test_schedule_passes_requires_selection_and_limits_batch(tmp_path):
         create_observations_from_passes(tmp_path, [])
     with pytest.raises(ValueError, match="maximum of 100"):
         create_observations_from_passes(tmp_path, [sample_pass()] * 101)
+
+def test_mission_intelligence_classifies_sessions_without_mutating_status(tmp_path):
+    now = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+
+    def payload(name, start, end, status="planned"):
+        return {"satellite_name": name, "scheduled_start": start.isoformat(),
+                "scheduled_end": end.isoformat(), "status": status}
+
+    past = create_observation(tmp_path, payload("NOAA 18", now - timedelta(hours=2), now - timedelta(hours=1)))
+    upcoming = create_observation(tmp_path, payload("ISS", now + timedelta(hours=1), now + timedelta(hours=1, minutes=10)))
+    active = create_observation(tmp_path, payload("NOAA 19", now - timedelta(minutes=2), now + timedelta(minutes=8), "observing"))
+    completed = create_observation(tmp_path, payload("METEOR", now - timedelta(days=1), now - timedelta(days=1) + timedelta(minutes=10), "completed"))
+    skipped = create_observation(tmp_path, payload("NOAA 15", now + timedelta(days=1), now + timedelta(days=1, minutes=10), "skipped"))
+    link_observation_asset(tmp_path, upcoming["id"], "capture", "a1b2c3d4e5f6")
+
+    result = get_observation_intelligence(tmp_path, now=now)
+
+    assert result["counts"] == {
+        "total": 5, "planned": 2, "upcoming": 1, "in_window": 0,
+        "active": 1, "completed": 1, "missed": 1, "skipped": 1, "linked_assets": 1,
+    }
+    states = {item["id"]: item["mission_state"] for item in result["timeline"]}
+    assert states[past["id"]] == "missed"
+    assert states[upcoming["id"]] == "upcoming"
+    assert states[active["id"]] == "observing"
+    assert states[completed["id"]] == "completed"
+    assert states[skipped["id"]] == "skipped"
+    assert result["next_observation"]["id"] == upcoming["id"]
+    stored_past = next(item for item in list_observations(tmp_path, limit=10) if item["id"] == past["id"])
+    assert stored_past["status"] == "planned"
+
+
+def test_mission_intelligence_handles_empty_database_and_limit_validation(tmp_path):
+    result = get_observation_intelligence(tmp_path)
+    assert result["counts"]["total"] == 0
+    assert result["timeline"] == []
+    assert result["next_observation"] is None
+    with pytest.raises(ValueError, match="between 1 and 500"):
+        get_observation_intelligence(tmp_path, limit=0)
+

@@ -16,6 +16,7 @@ from orbit.observations import (
     create_observation,
     create_observations_from_passes,
     export_observations,
+    get_observation_intelligence,
     initialise_database,
     list_observations,
     link_observation_asset,
@@ -163,6 +164,15 @@ def observations(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"count": len(records), "observations": records}
+
+
+@app.get("/api/observations/intelligence")
+def observations_intelligence(limit: int = Query(default=100, ge=1, le=500)) -> dict:
+    """Return mission counts, the next planned session, and a derived-state timeline."""
+    try:
+        return get_observation_intelligence(settings.data_dir, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/observations/from-passes", status_code=201)

@@ -272,6 +272,69 @@ def unlink_observation_asset(data_dir: Path, observation_id: int, asset_link_id:
 
 
 
+def get_observation_intelligence(data_dir: Path, limit: int = 100, now: datetime | None = None) -> dict[str, Any]:
+    """Return mission counts and a chronological timeline with non-persistent derived states.
+
+    A planned session past its scheduled end is reported as missed in this view;
+    its stored status is deliberately not changed automatically.
+    """
+    if not 1 <= limit <= 500:
+        raise ValueError("limit must be between 1 and 500")
+    initialise_database(data_dir)
+    current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    current_text = current.isoformat()
+    with _database(data_dir) as connection:
+        rows = connection.execute(
+            "SELECT * FROM observations ORDER BY scheduled_start DESC, id DESC"
+        ).fetchall()
+        asset_rows = connection.execute(
+            "SELECT observation_id, COUNT(*) AS asset_count FROM observation_assets GROUP BY observation_id"
+        ).fetchall()
+
+    asset_counts = {row["observation_id"]: row["asset_count"] for row in asset_rows}
+    records = [_row_to_dict(row) for row in rows]
+    counts = {
+        "total": len(records), "planned": 0, "upcoming": 0, "in_window": 0,
+        "active": 0, "completed": 0, "missed": 0, "skipped": 0,
+        "linked_assets": sum(asset_counts.values()),
+    }
+    timeline = []
+    upcoming_records = []
+    for record in records:
+        start, end, status = record["scheduled_start"], record["scheduled_end"], record["status"]
+        if status == "planned":
+            counts["planned"] += 1
+            if end < current_text:
+                mission_state = "missed"
+                counts["missed"] += 1
+            elif start > current_text:
+                mission_state = "upcoming"
+                counts["upcoming"] += 1
+                upcoming_records.append(record)
+            else:
+                mission_state = "in_window"
+                counts["in_window"] += 1
+        else:
+            mission_state = status
+            if status == "observing":
+                counts["active"] += 1
+            elif status == "completed":
+                counts["completed"] += 1
+            elif status == "skipped":
+                counts["skipped"] += 1
+        timeline.append({**record, "mission_state": mission_state, "asset_count": asset_counts.get(record["id"], 0)})
+
+    # Keep the latest history and nearest future sessions, then display in time order.
+    timeline = list(reversed(timeline[:limit]))
+    next_observation = min(upcoming_records, key=lambda item: item["scheduled_start"], default=None)
+    return {
+        "generated_at": current_text,
+        "counts": counts,
+        "next_observation": next_observation,
+        "timeline": timeline,
+    }
+
+
 def create_observations_from_passes(data_dir: Path, selected_passes: list[dict[str, Any]]) -> dict[str, Any]:
     """Create planned sessions from reviewed pass predictions without duplicating them."""
     import re
