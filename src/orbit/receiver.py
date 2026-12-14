@@ -101,6 +101,10 @@ class ReceiverAutomation:
         with self._lock:
             profile = load_receiver_profile(self.data_dir)
             if not profile.get("enabled") or not profile.get("configured"):
+                if self._capture_id:
+                    return self.stop("Automatic receiver capture was disabled while a capture was running.")
+                if self._satdump_job_id:
+                    return self._poll_satdump_job()
                 self._status = {"state": "disabled", "message": "Automatic SDR capture is disabled or not configured.",
                                 "hardware_connected": False}
                 self._save_status()

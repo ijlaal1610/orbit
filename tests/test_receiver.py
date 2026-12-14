@@ -118,3 +118,23 @@ def test_receiver_captures_and_starts_supported_decoder_once(tmp_path, monkeypat
     linked = list_observation_assets(tmp_path, mission["id"])
     assert any(item["asset_type"] == "capture" for item in linked)
     assert any(item["asset_type"] == "satdump_job" for item in linked)
+
+
+
+def test_disabling_receiver_profile_stops_an_active_capture(tmp_path, monkeypatch):
+    from orbit import receiver
+
+    mission, now = _mission(tmp_path)
+    save_receiver_profile(tmp_path, {"enabled": True})
+    capture = FakeCaptureManager()
+    decoder = FakeSatDumpManager(tmp_path)
+    monkeypatch.setattr(receiver, "discover_devices", lambda: {
+        "devices": [{"backend": "rtl_sdr"}], "tools": {"rtl_sdr": True}, "warnings": []})
+    manager = ReceiverAutomation(tmp_path, capture, decoder)
+    signal = {"frequency_hz": 137500000, "modulation": "APT"}
+    pass_end = datetime.fromisoformat(mission["scheduled_end"])
+    assert manager.tick(mission, signal, "NOAA 19", pass_end, now)["state"] == "capturing"
+    save_receiver_profile(tmp_path, {"enabled": False})
+    result = manager.tick(mission, signal, "NOAA 19", pass_end, now)
+    assert result["state"] == "stopped"
+    assert "disabled" in result["message"]
