@@ -7,7 +7,7 @@ from orbit.satdump_products import list_products, resolve_image_product
 
 def test_lists_images_and_metadata_from_job_output(tmp_path):
     job_id = "a1b2c3d4e5f6"
-    output = tmp_path / "job-" + Path(job_id)
+    output = tmp_path / f"job-{job_id}"
     output.mkdir()
     (output / "image.png").write_bytes(b"png-data")
     (output / "telemetry.json").write_text('{"ok": true}', encoding="utf-8")
