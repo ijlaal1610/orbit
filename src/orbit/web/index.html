@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090f1c">
   <title>ORBIT — Ground Station</title>
+  <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.125/Build/Cesium/Widgets/widgets.css">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -14,28 +15,36 @@
   </header>
   <main>
     <section class="hero">
-      <div><p class="eyebrow">MISSION CONTROL / PHASE 01</p><h1>Satellite intelligence.<br><em>From your own station.</em></h1>
-      <p class="intro">A local-first control centre for orbital tracking, pass planning and future ground-station automation.</p></div>
+      <div><p class="eyebrow">MISSION CONTROL / PHASE 01.1</p><h1>Satellite intelligence.<br><em>From your own station.</em></h1>
+      <p class="intro">Explore current orbital positions, search public satellite catalogues and plan visible passes from your ground station.</p></div>
       <div class="hero-orbit" aria-hidden="true"><div class="planet"></div><i></i><b></b></div>
     </section>
     <section class="metrics">
       <article><span>STATION</span><strong id="station-name">Not configured</strong><small id="station-coords">Coordinates required</small></article>
       <article><span>CATALOGUE</span><strong id="sat-count">0</strong><small id="catalogue-updated">No catalogue loaded</small></article>
-      <article><span>CONTROL MODE</span><strong>SOFTWARE ONLY</strong><small>Hardware disconnected</small></article>
+      <article><span>LIVE POSITIONS</span><strong id="position-count">—</strong><small id="position-updated">Waiting for orbital data</small></article>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><p class="eyebrow">GLOBAL SITUATIONAL AWARENESS</p><h2>Live orbital map</h2></div><button class="secondary" id="positions-button">Update positions</button></div>
+      <p class="muted">Satellite markers show calculated sub-satellite points from the latest cached public orbital elements. Positions are refreshed on demand.</p>
+      <div id="globe" role="img" aria-label="Interactive three-dimensional Earth showing satellite positions"><div id="globe-message">Loading 3D Earth…</div></div>
+      <p class="muted" id="globe-attribution">Map imagery © OpenStreetMap contributors. 3D globe powered by CesiumJS.</p>
     </section>
     <section class="panel">
       <div class="panel-heading"><div><p class="eyebrow">ORBITAL DATABASE</p><h2>Satellite catalogue</h2></div><button id="refresh-button">Refresh catalogue ↗</button></div>
-      <p class="muted">Catalogue data is retrieved from CelesTrak when you request a refresh. Internet is required for refresh; cached data remains available offline.</p>
+      <p class="muted">Search by satellite name, NORAD catalogue number or international designator. Catalogue refresh uses CelesTrak; cached data remains available offline.</p>
+      <label class="search-label" for="satellite-search">FILTER CATALOGUE</label><input id="satellite-search" type="search" placeholder="e.g. ISS, NOAA 19 or 25544" autocomplete="off">
       <div id="message" class="message" role="status">Checking local service…</div>
-      <div class="table-wrap"><table><thead><tr><th>OBJECT</th><th>NORAD ID</th><th>ORBITAL DATA</th></tr></thead><tbody id="satellite-rows"><tr><td colspan="3">No catalogue loaded yet.</td></tr></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>OBJECT</th><th>NORAD ID</th><th>ORBITAL EPOCH (UTC)</th></tr></thead><tbody id="satellite-rows"><tr><td colspan="3">No catalogue loaded yet.</td></tr></tbody></table></div>
     </section>
     <section class="panel">
       <div class="panel-heading"><div><p class="eyebrow">OBSERVATION PLANNER</p><h2>Upcoming passes</h2></div><button class="secondary" id="passes-button">Calculate passes</button></div>
-      <p class="muted">Pass prediction requires a configured station location and a downloaded catalogue.</p>
-      <div class="table-wrap"><table><thead><tr><th>SATELLITE</th><th>RISE (UTC)</th><th>PEAK (UTC)</th><th>SET (UTC)</th></tr></thead><tbody id="pass-rows"><tr><td colspan="4">Configure station coordinates to begin.</td></tr></tbody></table></div>
+      <p class="muted">Predictions require actual station coordinates in .env and a downloaded catalogue. Times are UTC.</p>
+      <div class="table-wrap"><table><thead><tr><th>SATELLITE</th><th>RISE</th><th>PEAK</th><th>SET</th></tr></thead><tbody id="pass-rows"><tr><td colspan="4">Configure station coordinates to begin.</td></tr></tbody></table></div>
     </section>
-    <footer><span>ORBIT v0.1.0 · Receive-first by design</span><a href="/api/docs">API documentation ↗</a></footer>
+    <footer><span>ORBIT v0.2.0 · Receive-first by design</span><a href="/api/docs">API documentation ↗</a></footer>
   </main>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.125/Build/Cesium/Cesium.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
