@@ -6,7 +6,7 @@ from orbit.mount import MountSimulator
 from orbit.tracking import SatelliteTracker, satellite_pointing
 
 ISS_OMM = {
-    "OBJECT_NAME": "ISS (ZARYA)", "NORAD_CAT_ID": 25544,
+    "OBJECT_NAME": "ISS (ZARYA)", "OBJECT_ID": "1998-067A", "NORAD_CAT_ID": 25544,
     "EPOCH": "2026-12-14T00:00:00.000000", "MEAN_MOTION": 15.5,
     "ECCENTRICITY": 0.0005, "INCLINATION": 51.6, "RA_OF_ASC_NODE": 120.0,
     "ARG_OF_PERICENTER": 80.0, "MEAN_ANOMALY": 10.0, "EPHEMERIS_TYPE": 0,
