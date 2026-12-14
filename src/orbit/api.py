@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+
 from orbit.catalogue import CatalogueError, load_catalogue, refresh_catalogue
 from orbit.config import Settings
 from orbit.observations import (
@@ -18,17 +19,19 @@ from orbit.observations import (
     update_observation,
 )
 from orbit.passes import predict_passes, satellite_positions
+from orbit.sdr import CaptureManager, SDRException, discover_devices
 
 settings = Settings.from_env()
 app = FastAPI(
     title="ORBIT Ground Station API",
     description="Receive-first satellite tracking and observation planning platform.",
-    version="0.3.0",
+    version="0.4.0",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
 )
 
 WEB_DIR = Path(__file__).parent / "web"
+sdr_manager = CaptureManager(settings.data_dir)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
@@ -47,7 +50,7 @@ def health() -> dict:
     catalogue = load_catalogue(settings.data_dir)
     return {
         "status": "ok",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "station_configured": settings.station_configured,
         "catalogue_count": len(catalogue.get("satellites", [])),
         "catalogue_updated_at": catalogue.get("updated_at"),
@@ -181,3 +184,50 @@ def observations_export(format: str = Query(default="csv", pattern="^(csv|json)$
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="orbit-observations.{format}"'},
     )
+
+
+@app.get("/api/sdr/devices")
+def sdr_devices() -> dict:
+    """Discover supported receive-only SDR devices and installed tools."""
+    return discover_devices()
+
+
+@app.get("/api/sdr/captures")
+def sdr_captures() -> dict:
+    records = sdr_manager.list()
+    return {"count": len(records), "captures": records}
+
+
+@app.post("/api/sdr/captures", status_code=202)
+def sdr_capture_start(payload: dict) -> dict:
+    try:
+        return {"capture": sdr_manager.start(payload)}
+    except SDRException as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/sdr/captures/{capture_id}")
+def sdr_capture_status(capture_id: str) -> dict:
+    try:
+        return {"capture": sdr_manager.get(capture_id)}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Capture not found") from exc
+
+
+@app.post("/api/sdr/captures/{capture_id}/stop")
+def sdr_capture_stop(capture_id: str) -> dict:
+    try:
+        return {"capture": sdr_manager.stop(capture_id)}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Capture not found") from exc
+
+
+@app.get("/api/sdr/captures/{capture_id}/download")
+def sdr_capture_download(capture_id: str) -> FileResponse:
+    try:
+        path = sdr_manager.file_path(capture_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Capture not found") from exc
+    except SDRException as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return FileResponse(path, media_type="application/octet-stream", filename=path.name)
