@@ -23,7 +23,7 @@ def test_simulated_capture_is_labelled_and_saved(tmp_path):
         if job["status"] in {"completed", "failed"}:
             break
         time.sleep(0.05)
-    assert job["status"] == "completed"
+    assert job["status"] == "completed", job.get("error")
     assert job["actual_bytes"] == 500_000
     assert "Synthetic" in job["description"]
     assert manager.file_path(job["id"]).is_file()
