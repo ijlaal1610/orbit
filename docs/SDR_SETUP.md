@@ -81,7 +81,7 @@ Only receive signals you are permitted to receive. Do not attempt to decode priv
 
 ## SatDump offline processing
 
-Install SatDump separately and ensure the `satdump` executable is available on the same host and PATH used to run ORBIT. The dashboard checks the executable and reports its version. Select a completed real RTL-SDR capture and enter the pipeline identifier supported by your target signal. ORBIT launches the documented offline CLI form:
+Install SatDump separately and ensure the `satdump` executable is available on the same host and PATH used to run ORBIT. The dashboard checks the executable and reports its version. Select a completed real RTL-SDR capture and choose a curated decoder profile in the dashboard. The initial catalogue includes NOAA APT, Meteor-M2 LRPT 72k, Meteor-M2-X LRPT 72k, and Meteor-M2-X LRPT 80k. The API also retains the lower-level pipeline-ID input for compatibility. ORBIT launches the documented offline CLI form:
 
 ~~~text
 satdump pipeline <pipeline_id> baseband <capture.cu8> <output-directory> --samplerate <sample-rate> --baseband_format cu8
@@ -92,8 +92,9 @@ The integration uses an argument array (not a shell), restricts pipeline identif
 API endpoints:
 
 - `GET /api/satdump` — SatDump availability and version.
+- `GET /api/satdump/profiles` — curated decoder profile catalogue.
 - `GET /api/satdump/jobs` — list processing jobs.
 - `POST /api/satdump/jobs` — start offline processing with `capture_id` and `pipeline_id`.
 - `GET /api/satdump/jobs/{id}` — inspect a processing job.
 
-SatDump pipeline names and required options vary by satellite and signal. Consult the [official SatDump documentation](https://docs.satdump.org/) before choosing a pipeline. Synthetic captures cannot be processed through this workflow, and successful command execution alone does not establish that decoded products are scientifically valid.
+The profile catalogue identifies the SatDump pipeline, satellite family, signal type, broad band, input format, and cautions. It deliberately does not invent exact tuning frequencies or universal sample rates. NOAA APT metadata may require a satellite number and timestamp for projections/overlays; Meteor LRPT profiles have satellite-specific options. ORBIT currently records these option requirements as profile notes but does not yet expose pipeline-specific parameter entry. Consult the [official SatDump pipeline documentation](https://docs.satdump.org/md_docs_2pages_2Pipelines.html) before choosing a pipeline. Synthetic captures cannot be processed through this workflow, and successful command execution alone does not establish that decoded products are scientifically valid.
