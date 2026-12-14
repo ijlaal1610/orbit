@@ -262,7 +262,7 @@ function renderMissionIntelligence(data) {
 
 async function loadObservations() {
   const status = $("status-filter").value;
-  const [data, assetData, intelligence] = await Promise.all([api(`/api/observations?limit=200${status ? `&status=${encodeURIComponent(status)}` : ""}`), api("/api/observation-assets"), api("/api/observations/intelligence?limit=100")]);
+  const [data, assetData, intelligence] = await Promise.all([api(`/api/observations?limit=200${status ? `&status=${encodeURIComponent(status)}` : ""}`), api("/api/observation-assets"), api("/api/observations/intelligence?limit=500")]);
   renderMissionIntelligence(intelligence);
   const linkedAssets = assetData.assets || [];
   $("observation-count").textContent = data.count;
