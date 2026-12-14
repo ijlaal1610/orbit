@@ -55,7 +55,13 @@ class SatelliteTracker:
         if not limits["elevation_min_deg"] <= pointing["elevation_deg"] <= limits["elevation_max_deg"]:
             return self.stop("Satellite elevation is outside simulator soft limits; tracking stopped.")
         try:
-            mount_status = self.mount.move(pointing["azimuth_deg"], pointing["elevation_deg"])
+            target = status["target"]
+            azimuth_delta = (pointing["azimuth_deg"] - target["azimuth_deg"] + 180.0) % 360.0 - 180.0
+            elevation_delta = pointing["elevation_deg"] - target["elevation_deg"]
+            if abs(azimuth_delta) >= 0.15 or abs(elevation_delta) >= 0.15:
+                mount_status = self.mount.move(pointing["azimuth_deg"], pointing["elevation_deg"])
+            else:
+                mount_status = status
         except MountSafetyError:
             self.stop("Mount safety interlock prevented tracking.")
             raise

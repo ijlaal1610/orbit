@@ -4,7 +4,7 @@
 
 ORBIT is a staged engineering project that starts as a software-only satellite tracking workstation and can grow into a physical ground station. It is designed to reuse existing computers and antennas where practical, keep hardware optional, and make every capability explicit about its data source and limitations.
 
-> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, a synthetic signal simulator, and FFT spectrum/waterfall analysis. SatDump offline processing for real RTL-SDR recordings is integrated, with initial NOAA APT and Meteor-M LRPT decoder profiles and validated profile-specific options. SatDump product discovery, safe image previews, and capture/job provenance are implemented. Motor control is not implemented.
+> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, a synthetic signal simulator, and FFT spectrum/waterfall analysis. SatDump offline processing for real RTL-SDR recordings is integrated, with initial NOAA APT and Meteor-M LRPT decoder profiles and validated profile-specific options. SatDump product discovery, safe image previews, and capture/job provenance are implemented. A software-only mount simulator, live satellite tracking, receive-capability profiles, signal metadata registry, and compatibility-aware mission planning/scheduling are implemented. Physical motor control is not implemented.
 
 ## Project goals
 
@@ -145,3 +145,10 @@ Autonomous movement must not be enabled on a physical mount until hard travel li
 ## License
 
 ORBIT is released under the MIT License. See [LICENSE](LICENSE).
+
+
+## Autonomous mission planning (software-first)
+
+ORBIT does not infer radio frequencies or decoding protocols from TLE/OMM orbital elements. Configure the station antenna and receiver frequency ranges, supported modulation and polarization in the autonomy equipment profile, then maintain verified satellite channel information in the signal catalogue. Only passes whose signal metadata matches both the antenna and receiver are eligible. Missing or incompatible signal metadata means the satellite is rejected, not guessed.
+
+Set enabled=true in the equipment profile to allow the autonomous scheduling endpoint to create future observation sessions. This milestone provides on-demand evaluation and scheduling APIs; it does not yet run an unattended background scheduler or automatically start SDR capture. Physical mount motion and RF reception remain unavailable until hardware drivers and equipment are commissioned. All operations remain receive-only.

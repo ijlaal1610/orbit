@@ -72,11 +72,12 @@
 - [ ] Require explicit commissioning checklist before enabling automatic motion.
 
 ## Phase 6 — Autonomous observatory
-- [ ] Predict passes and rank observation opportunities.
-- [ ] Schedule only compatible receive missions.
+- [x] Predict upcoming passes and rank compatible receive opportunities.
+- [x] Schedule only compatible receive missions with duplicate prevention.
 - [ ] Verify mount, weather, power, and data freshness before a pass.
 - [ ] Abort safely on faults or unsafe weather.
-- [ ] Record mission decisions and observation provenance.
+- [x] Preserve orbital epoch and CelesTrak provenance in scheduled sessions.
+- [ ] Record detailed autonomous selection/rejection decision logs.
 - [ ] Provide manual override at all times.
 
 ## Non-goals unless separately authorized and designed
