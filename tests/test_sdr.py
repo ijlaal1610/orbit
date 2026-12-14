@@ -3,7 +3,7 @@ import time
 import pytest
 
 from orbit.sdr import CaptureManager, SDRException, _validate_config
-from orbit.satdump import SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles, validate_profile_parameters
+from orbit.satdump import PIPELINE_PATTERN, SatDumpException, SatDumpManager, get_satdump_profile, list_satdump_profiles, validate_profile_parameters
 
 
 def test_capture_config_limits_frequency_and_size():
@@ -165,3 +165,9 @@ def test_satdump_profile_parameters_are_validated():
         validate_profile_parameters(profile, {"max_crop_stddev": 20000})
     with pytest.raises(SatDumpException, match="Unsupported parameter"):
         validate_profile_parameters(profile, {"not_a_pipeline_option": True})
+
+
+def test_satdump_pipeline_pattern_accepts_official_hyphenated_pipeline_ids():
+    assert PIPELINE_PATTERN.fullmatch("meteor_m2-x_lrpt")
+    assert PIPELINE_PATTERN.fullmatch("meteor_m2-x_lrpt_80k")
+    assert not PIPELINE_PATTERN.fullmatch("../../unsafe")
