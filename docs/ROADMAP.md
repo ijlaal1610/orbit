@@ -39,7 +39,7 @@
 - [x] SatDump CLI discovery and version reporting.
 - [x] Safe offline processing jobs for completed real RTL-SDR .cu8 recordings.
 - [x] Initial curated NOAA APT and Meteor LRPT decoder profiles with documented pipeline IDs and compatibility cautions.
-- [ ] Pipeline-specific parameter entry and compatibility validation.
+- [x] Profile-specific parameter forms and allow-listed validation for initial NOAA/Meteor profiles.
 - [ ] Parse SatDump products and link outputs to observation sessions.
 - [x] Synthetic I/Q signal generation for hardware-free development.
 - [x] FFT spectrum and waterfall visualisation for completed recordings.
