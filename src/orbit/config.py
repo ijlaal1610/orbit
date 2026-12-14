@@ -6,6 +6,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 
 def _optional_float(name: str) -> float | None:
     raw = os.getenv(name, "").strip()
