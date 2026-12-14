@@ -54,4 +54,4 @@ def test_tracker_moves_only_simulated_mount(monkeypatch):
     assert result["satellite"]["norad_id"] == "25544"
     assert result["mount"]["hardware_connected"] is False
     assert result["mount"]["target"] == {"azimuth_deg": 120.0, "elevation_deg": 35.0}
-});
+}
