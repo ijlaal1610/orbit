@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 def _utc_now() -> str:
@@ -31,11 +32,23 @@ def _connect(data_dir: Path) -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def _database(data_dir: Path) -> Iterator[sqlite3.Connection]:
+    connection = _connect(data_dir)
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def initialise_database(data_dir: Path) -> None:
-    with _connect(data_dir) as connection:
+    with _database(data_dir) as connection:
         connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS observations (
+            """CREATE TABLE IF NOT EXISTS observations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 satellite_norad_id TEXT,
                 satellite_name TEXT NOT NULL,
@@ -50,8 +63,7 @@ def initialise_database(data_dir: Path) -> None:
                 orbital_epoch TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
-            )
-            """
+            )"""
         )
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_observations_start ON observations(scheduled_start)"
@@ -63,6 +75,7 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
 
 
 def create_observation(data_dir: Path, payload: dict[str, Any]) -> dict[str, Any]:
+    initialise_database(data_dir)
     name = str(payload.get("satellite_name", "")).strip()
     if not name or len(name) > 200:
         raise ValueError("satellite_name is required and must be at most 200 characters")
@@ -86,7 +99,7 @@ def create_observation(data_dir: Path, payload: dict[str, Any]) -> dict[str, Any
     if observed_end:
         observed_end = _normalise_time(observed_end, "observed_end")
     now = _utc_now()
-    with _connect(data_dir) as connection:
+    with _database(data_dir) as connection:
         cursor = connection.execute(
             """INSERT INTO observations (
                 satellite_norad_id, satellite_name, scheduled_start, scheduled_end,
@@ -107,7 +120,7 @@ def list_observations(data_dir: Path, status: str | None = None, limit: int = 20
     initialise_database(data_dir)
     if status and status not in {"planned", "observing", "completed", "skipped"}:
         raise ValueError("Invalid observation status")
-    with _connect(data_dir) as connection:
+    with _database(data_dir) as connection:
         if status:
             rows = connection.execute(
                 "SELECT * FROM observations WHERE status = ? ORDER BY scheduled_start DESC LIMIT ?",
@@ -121,6 +134,7 @@ def list_observations(data_dir: Path, status: str | None = None, limit: int = 20
 
 
 def update_observation(data_dir: Path, observation_id: int, payload: dict[str, Any]) -> dict[str, Any] | None:
+    initialise_database(data_dir)
     allowed = {"status", "notes", "observed_start", "observed_end"}
     changes = {key: value for key, value in payload.items() if key in allowed}
     if not changes:
@@ -137,7 +151,7 @@ def update_observation(data_dir: Path, observation_id: int, payload: dict[str, A
     changes["updated_at"] = _utc_now()
     assignments = ", ".join(f"{field} = ?" for field in changes)
     values = list(changes.values()) + [observation_id]
-    with _connect(data_dir) as connection:
+    with _database(data_dir) as connection:
         connection.execute(f"UPDATE observations SET {assignments} WHERE id = ?", values)
         row = connection.execute("SELECT * FROM observations WHERE id = ?", (observation_id,)).fetchone()
         return _row_to_dict(row) if row else None
