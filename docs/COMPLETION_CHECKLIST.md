@@ -109,3 +109,11 @@ Use this as the project-wide acceptance checklist. Checkboxes describe required 
 
 ORBIT is not complete merely because all software checkboxes are checked. A hardware-enabled release additionally requires real SDR reception, decoder validation, and a separately commissioned physical mount with hardwired safety systems. Keep receive-only scope unless separately reviewed and authorized.
 \n\n## Incremental completion record — segment planning\n\n- [x] Implement deterministic pass segmentation bounded by capture duration and byte size.\n- [x] Validate timezone-aware pass windows and receiver limits.\n- [x] Unit-test contiguous segment boundaries, final short segments, UTC normalization and invalid input.\n- [ ] Connect planned segments to real capture execution, persistent manifests, Doppler retuning and queued decoding.\n
+
+## Incremental completion record — durable segment state
+
+- [x] Persist versioned per-observation segment manifests atomically and create them idempotently.
+- [x] Validate ordered contiguous pass windows and enforce legal segment lifecycle transitions.
+- [x] Persist decoder queue entries with duplicate protection, FIFO claiming and terminal states.
+- [x] Recover in-flight records as interrupted without silently retrying potentially unsafe hardware/decoder work.
+- [ ] Integrate persistence with live receiver capture, per-segment Doppler, SatDump processing and dashboard visibility.
