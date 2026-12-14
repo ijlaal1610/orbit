@@ -4,11 +4,13 @@
 
 ORBIT is a staged engineering project that starts as a software-only satellite tracking workstation and can grow into a physical ground station. It is designed to reuse existing computers and antennas where practical, keep hardware optional, and make every capability explicit about its data source and limitations.
 
-> **Current status: Phase 1 foundation.** The initial release focuses on satellite catalogue ingestion, orbital pass prediction, a local API, and a browser dashboard. It does not yet control motors or receive satellite signals.
+> **Current status: Phase 1.1.** ORBIT now includes public orbital catalogue ingestion, Skyfield pass prediction, a local API, searchable catalogue, current satellite subpoint calculations, and an interactive 3D Earth dashboard. It does not yet control motors or receive satellite signals.
 
 ## Project goals
 
 - Track satellites from public orbital element data.
+- Visualise current satellite positions on an interactive 3D Earth.
+- Search satellite records by name, NORAD catalogue number, or international designator.
 - Predict visible passes for a configured ground station.
 - Provide a local dashboard and documented API.
 - Keep orbital calculations, UI, storage, and hardware drivers modular.
@@ -28,8 +30,9 @@ ORBIT is a staged engineering project that starts as a software-only satellite t
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Requirements, architecture, safety model | In progress |
-| 1 | Local satellite catalogue, pass prediction, API, dashboard | Initial foundation |
+| 0 | Requirements, architecture, safety model | Foundation |
+| 1 | Local catalogue, pass prediction, API, dashboard | Complete foundation |
+| 1.1 | Search, current positions, interactive 3D globe | Implemented; validation ongoing |
 | 2 | Observation planner, local database, event history | Planned |
 | 3 | SDR integration and receive-only signal workflows | Planned |
 | 4 | Hardware abstraction and simulated azimuth/elevation mount | Planned |
@@ -52,20 +55,21 @@ cp .env.example .env
 uvicorn orbit.api:app --reload
 ```
 
-Open http://127.0.0.1:8000.
+Open http://127.0.0.1:8000. The interactive dashboard uses CesiumJS and OpenStreetMap tiles, so the browser needs internet access for the 3D globe and map imagery. The local API and cached orbital calculations remain available separately.
 
-The API starts without a configured station. To calculate passes, edit `.env` and set a station latitude, longitude, and elevation. Use coordinates for the actual installation site; do not copy a guessed location.
+The API starts without a configured station. To calculate passes, edit `.env` and set a station latitude, longitude, and elevation. Use coordinates for the actual installation site; do not copy a guessed location. Current global satellite positions do not require a configured observer location.
 
 ## Main API endpoints
 
 - `GET /api/health` — service status and configuration state.
 - `GET /api/station` — configured station metadata.
-- `GET /api/satellites` — current catalogue.
+- `GET /api/satellites?q=ISS&limit=100` — search catalogue by name, NORAD ID, or international designator.
+- `GET /api/positions?limit=150` — calculate current sub-satellite points from cached OMM records.
 - `POST /api/catalogue/refresh` — retrieve a public CelesTrak catalogue.
 - `GET /api/passes?norad_id=25544&hours=24` — predict passes for a satellite.
 - `GET /api/docs` — interactive OpenAPI documentation.
 
-Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible.
+Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, position and pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible. Current positions are calculated snapshots, not continuous live telemetry.
 
 ## Configuration
 
