@@ -118,8 +118,11 @@ async function loadObservations() {
     if (attached.length) {
       for (const asset of attached) {
         const row = document.createElement("div"); row.className = "asset-link-row";
-        const label = document.createElement("span");
+        const label = document.createElement("a");
         label.textContent = asset.asset_type === "product" ? ("Product · " + asset.asset_id + " · " + asset.relative_path) : ((asset.asset_type === "capture" ? "Capture" : "SatDump job") + " · " + asset.asset_id);
+        if (asset.asset_type === "product") label.href = "/api/satdump/jobs/" + encodeURIComponent(asset.asset_id) + "/products/" + asset.relative_path.split("/").map(encodeURIComponent).join("/");
+        else if (asset.asset_type === "capture") label.href = "/api/sdr/captures/" + encodeURIComponent(asset.asset_id) + "/download";
+        if (asset.asset_type !== "satdump_job") { label.target = "_blank"; label.rel = "noopener noreferrer"; }
         row.appendChild(label);
         const remove = document.createElement("button"); remove.className = "tiny-button secondary"; remove.textContent = "Remove";
         remove.addEventListener("click", async () => { try { await api("/api/observations/" + item.id + "/assets/" + asset.id, {method:"DELETE"}); await loadObservations(); } catch (error) { $("obs-message").textContent = error.message; } });
