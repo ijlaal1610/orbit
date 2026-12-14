@@ -112,7 +112,7 @@ def test_satdump_builds_safe_offline_command(tmp_path, monkeypatch):
 
     monkeypatch.setattr(satdump_module.subprocess, "run", fake_run)
     manager = SatDumpManager(tmp_path)
-    job = manager.start(stub, "capture-id", "noaa_apt")
+    job = manager.start(stub, "capture-id", "noaa_apt", profile_id="noaa_apt")
     deadline = time.time() + 3
     while time.time() < deadline:
         job = manager.get(job["id"])
@@ -120,6 +120,8 @@ def test_satdump_builds_safe_offline_command(tmp_path, monkeypatch):
             break
         time.sleep(0.01)
     assert job["status"] == "completed", job.get("error")
+    assert job["profile_id"] == "noaa_apt"
+    assert job["profile_name"] == "NOAA APT"
     assert commands[0][:4] == ["/usr/bin/satdump", "pipeline", "noaa_apt", "baseband"]
     assert "--baseband_format" in commands[0]
     assert commands[0][commands[0].index("--baseband_format") + 1] == "cu8"
