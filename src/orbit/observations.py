@@ -74,7 +74,7 @@ def initialise_database(data_dir: Path) -> None:
                 observation_id INTEGER NOT NULL REFERENCES observations(id) ON DELETE CASCADE,
                 asset_type TEXT NOT NULL CHECK (asset_type IN ('capture', 'satdump_job', 'product')),
                 asset_id TEXT NOT NULL,
-                relative_path TEXT,
+                relative_path TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 UNIQUE (observation_id, asset_type, asset_id, relative_path)
             )"""
@@ -212,8 +212,10 @@ def link_observation_asset(
         if not path or len(path) > 500 or path.startswith(("/", "\\")) or "\\" in path or any(part in {"", ".", ".."} for part in path.split("/")):
             raise ValueError("product relative_path must be a safe path within the SatDump job output")
         relative_path = path
-    elif relative_path is not None:
-        raise ValueError("relative_path is only valid for product assets")
+    else:
+        if relative_path is not None:
+            raise ValueError("relative_path is only valid for product assets")
+        relative_path = ""
     initialise_database(data_dir)
     with _database(data_dir) as connection:
         observation = connection.execute("SELECT id FROM observations WHERE id = ?", (observation_id,)).fetchone()
@@ -228,7 +230,7 @@ def link_observation_asset(
         row = connection.execute(
             """SELECT * FROM observation_assets
                WHERE observation_id = ? AND asset_type = ? AND asset_id = ?
-                 AND relative_path IS ?""",
+                 AND relative_path = ?""",
             (observation_id, asset_type, identifier, relative_path),
         ).fetchone()
         return _row_to_dict(row)
