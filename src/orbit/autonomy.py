@@ -201,18 +201,35 @@ def evaluate_opportunities(records: list[dict], latitude: float, longitude: floa
 
 
 def schedule_opportunities(data_dir: Path, evaluation: dict, profile: dict) -> dict:
-    from orbit.observations import create_observations_from_passes
-    candidates = evaluation.get("candidates", [])[:int(profile.get("maximum_missions_per_run", 20))]
-    passes = []
-    for candidate in candidates:
-        passes.append({
-            "name": candidate["satellite_name"], "norad_id": candidate["norad_id"],
-            "rise": candidate["rise"], "culmination": candidate["culmination"],
-            "set": candidate["set"], "orbital_epoch": candidate.get("orbital_epoch"),
-            "minimum_elevation_deg": candidate.get("minimum_elevation_deg", 10),
-            "data_source": candidate.get("data_source", "CelesTrak GP/OMM"),
-        })
-    return create_observations_from_passes(data_dir, passes)
+    from orbit.observations import create_observations_from_passes, list_observations
+
+    def normalise(value: str) -> str:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc).isoformat()
+
+    existing = list_observations(data_dir, limit=1000)
+    existing_keys = {
+        (str(item.get("satellite_norad_id") or ""),
+         normalise(item["scheduled_start"]), normalise(item["scheduled_end"]))
+        for item in existing
+    }
+    fresh, duplicates = [], []
+    for candidate in evaluation.get("candidates", []):
+        key = (str(candidate["norad_id"]), normalise(candidate["rise"]), normalise(candidate["set"]))
+        if key in existing_keys:
+            duplicates.append(candidate)
+        else:
+            fresh.append(candidate)
+    selected = fresh[:int(profile.get("maximum_missions_per_run", 20))]
+    passes = [{
+        "name": candidate["satellite_name"], "norad_id": candidate["norad_id"],
+        "rise": candidate["rise"], "culmination": candidate["culmination"],
+        "set": candidate["set"], "orbital_epoch": candidate.get("orbital_epoch"),
+        "minimum_elevation_deg": candidate.get("minimum_elevation_deg", 10),
+        "data_source": candidate.get("data_source", "CelesTrak GP/OMM"),
+    } for candidate in selected]
+    result = create_observations_from_passes(data_dir, passes) if passes else {"created": [], "duplicates": []}
+    result["duplicates"] = duplicates + result["duplicates"]
+    return result
 
 
 

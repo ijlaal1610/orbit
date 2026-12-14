@@ -95,3 +95,29 @@ def test_signal_catalogue_persists_verified_signal(tmp_path):
          "source": "operator verified datasheet"}
     ]}})
     assert saved["satellites"]["25544"][0]["source"] == "operator verified datasheet"
+
+
+
+def test_scheduler_advances_past_previously_scheduled_top_candidate(tmp_path):
+    from orbit.autonomy import schedule_opportunities
+    from orbit.observations import list_observations
+
+    now = datetime.now(timezone.utc)
+    candidates = []
+    for index in range(2):
+        rise = now + timedelta(hours=index + 1)
+        culmination = rise + timedelta(minutes=3)
+        setting = rise + timedelta(minutes=6)
+        candidates.append({
+            "satellite_name": f"Satellite {index}", "norad_id": str(70000 + index),
+            "rise": rise.isoformat(), "culmination": culmination.isoformat(),
+            "set": setting.isoformat(), "orbital_epoch": "test epoch",
+            "minimum_elevation_deg": 10, "score": 100 - index,
+        })
+    profile = {"maximum_missions_per_run": 1}
+    first = schedule_opportunities(tmp_path, {"candidates": candidates}, profile)
+    second = schedule_opportunities(tmp_path, {"candidates": candidates}, profile)
+    assert len(first["created"]) == 1
+    assert len(second["created"]) == 1
+    assert len(second["duplicates"]) == 1
+    assert len(list_observations(tmp_path)) == 2
