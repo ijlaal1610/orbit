@@ -4,6 +4,7 @@ import pytest
 
 from orbit.observations import (
     create_observation,
+    create_observations_from_passes,
     export_observations,
     list_observations,
     link_observation_asset,
@@ -103,3 +104,69 @@ def test_observation_asset_link_validation(tmp_path):
     with pytest.raises(ValueError, match="safe path"):
         link_observation_asset(tmp_path, observation["id"], "product", "a1b2c3d4e5f6", "../outside.png")
     assert link_observation_asset(tmp_path, 999, "capture", "a1b2c3d4e5f6") is None
+
+
+def sample_pass():
+    rise = datetime.now(timezone.utc) + timedelta(hours=2)
+    peak = rise + timedelta(minutes=5)
+    setting = rise + timedelta(minutes=10)
+    return {
+        "name": "NOAA 19",
+        "norad_id": "33591",
+        "rise": rise.isoformat(),
+        "culmination": peak.isoformat(),
+        "set": setting.isoformat(),
+        "minimum_elevation_deg": 10,
+        "orbital_epoch": "2026-12-14T00:00:00Z",
+    }
+
+
+def test_schedule_selected_passes_and_prevent_duplicates(tmp_path):
+    predicted = sample_pass()
+    first = create_observations_from_passes(tmp_path, [predicted])
+    second = create_observations_from_passes(tmp_path, [predicted])
+
+    assert len(first["created"]) == 1
+    assert first["created"][0]["satellite_name"] == "NOAA 19"
+    assert first["created"][0]["status"] == "planned"
+    assert len(second["created"]) == 0
+    assert len(second["duplicates"]) == 1
+    assert len(list_observations(tmp_path)) == 1
+
+
+def test_schedule_multiple_selected_passes_and_ignore_repeated_selection(tmp_path):
+    first_pass = sample_pass()
+    second_pass = sample_pass()
+    second_pass["norad_id"] = "33591"
+    second_pass["rise"] = (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat()
+    second_pass["culmination"] = (datetime.now(timezone.utc) + timedelta(hours=4, minutes=5)).isoformat()
+    second_pass["set"] = (datetime.now(timezone.utc) + timedelta(hours=4, minutes=10)).isoformat()
+
+    result = create_observations_from_passes(tmp_path, [first_pass, first_pass, second_pass])
+
+    assert len(result["created"]) == 2
+    assert result["duplicates"] == []
+    assert len(list_observations(tmp_path)) == 2
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"norad_id": "../bad"}, "numeric NORAD"),
+        ({"rise": "2026-12-14T12:00:00"}, "timezone"),
+        ({"set": "2026-12-14T12:00:00Z"}, "after rise"),
+        ({"minimum_elevation_deg": 95}, "between 0 and 90"),
+    ],
+)
+def test_schedule_pass_validation(tmp_path, changes, message):
+    predicted = sample_pass()
+    predicted.update(changes)
+    with pytest.raises(ValueError, match=message):
+        create_observations_from_passes(tmp_path, [predicted])
+
+
+def test_schedule_passes_requires_selection_and_limits_batch(tmp_path):
+    with pytest.raises(ValueError, match="at least one"):
+        create_observations_from_passes(tmp_path, [])
+    with pytest.raises(ValueError, match="maximum of 100"):
+        create_observations_from_passes(tmp_path, [sample_pass()] * 101)
