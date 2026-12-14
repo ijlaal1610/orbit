@@ -352,3 +352,29 @@ $("satdump-form").addEventListener("submit", async (event) => {
   finally { button.disabled = false; loadSatdumpStatus(); }
 });
 loadSatdumpProfiles().catch((error) => { $("satdump-message").textContent = error.message; }); loadSatdumpStatus(); loadSatdumpJobs().catch((error) => { $("satdump-message").textContent = error.message; });
+
+
+async function renderSatdumpProducts(job) {
+  const host = $("satdump-products");
+  try {
+    const data = await api("/api/satdump/jobs/" + encodeURIComponent(job.id) + "/products");
+    let section = host.querySelector('[data-job-products="' + job.id + '"]');
+    if (!section) { section = document.createElement("section"); section.className = "product-results"; section.dataset.jobProducts = job.id; host.appendChild(section); }
+    section.replaceChildren();
+    const heading = document.createElement("h3"); heading.textContent = "Products · " + (job.profile_name || job.pipeline_id); section.appendChild(heading);
+    const summary = document.createElement("p"); summary.className = "muted"; summary.textContent = data.count + " supported product(s) · source capture " + data.capture_id; section.appendChild(summary);
+    if (!data.products.length) { const empty = document.createElement("p"); empty.className = "muted"; empty.textContent = "No supported image or metadata files were found in this job output."; section.appendChild(empty); return; }
+    for (const product of data.products) {
+      const item = document.createElement("article"); item.className = "product-card";
+      const name = document.createElement("strong"); name.textContent = product.name; item.appendChild(name);
+      const meta = document.createElement("small"); meta.textContent = product.kind.toUpperCase() + " · " + (product.size_bytes / 1024).toFixed(1) + " KB · " + product.relative_path; item.appendChild(meta);
+      if (product.kind === "image" && product.preview_url) {
+        const image = document.createElement("img"); image.src = product.preview_url; image.alt = "SatDump product " + product.name; image.loading = "lazy"; item.appendChild(image);
+      }
+      section.appendChild(item);
+    }
+  } catch (error) {
+    const section = document.createElement("section"); section.className = "product-results";
+    const note = document.createElement("p"); note.className = "muted"; note.textContent = "Product listing unavailable: " + error.message; section.appendChild(note); host.appendChild(section);
+  }
+}
