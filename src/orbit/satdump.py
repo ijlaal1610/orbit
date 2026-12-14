@@ -14,7 +14,7 @@ from typing import Any
 
 from orbit.sdr import CaptureManager, SDRException
 
-PIPELINE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_]{0,63}$")
+PIPELINE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 PROCESS_TIMEOUT_SECONDS = 1800
 
 
@@ -331,7 +331,7 @@ class SatDumpManager:
     def start(self, capture_manager: CaptureManager, capture_id: str, pipeline_id: str, profile_id: str | None = None, parameters: dict[str, Any] | None = None) -> dict[str, Any]:
         pipeline = str(pipeline_id).strip()
         if not PIPELINE_PATTERN.fullmatch(pipeline):
-            raise SatDumpException("pipeline_id must contain only lowercase letters, numbers, and underscores")
+            raise SatDumpException("pipeline_id must contain lowercase letters, numbers, underscores, or hyphens")
         profile = get_satdump_profile(profile_id) if profile_id else None
         if profile and profile["pipeline_id"] != pipeline:
             raise SatDumpException("The selected profile does not match the requested pipeline")
