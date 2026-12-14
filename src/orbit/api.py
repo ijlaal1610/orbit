@@ -136,6 +136,9 @@ def startup() -> None:
 
 @app.on_event("shutdown")
 def shutdown() -> None:
+    receiver_state = receiver_automation.status().get("state")
+    if receiver_state in {"queued", "capturing"}:
+        receiver_automation.stop("ORBIT server is shutting down.")
     _autonomy_shutdown.set()
     if _autonomy_thread and _autonomy_thread.is_alive():
         _autonomy_thread.join(timeout=2)
