@@ -332,6 +332,7 @@ async function loadSatdumpJobs() {
     if (job.stderr) { const stderr = document.createElement("small"); stderr.className = "error"; stderr.textContent = job.stderr.slice(-1200); card.appendChild(stderr); }
     if (job.stdout) { const stdout = document.createElement("small"); stdout.textContent = job.stdout.slice(-1200); card.appendChild(stdout); }
     host.appendChild(card);
+    if (["completed","failed"].includes(job.status)) await renderSatdumpProducts(job);
     if (["queued","processing"].includes(job.status) && !satdumpPolling.has(job.id)) { satdumpPolling.add(job.id); window.setTimeout(() => pollSatdumpJob(job.id), 1000); }
   }
 }
