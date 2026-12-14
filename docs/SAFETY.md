@@ -4,7 +4,9 @@ ORBIT is a receive-first educational and experimental project. This document is 
 
 ## Radio operation
 
-- The initial software has no transmitter functionality.
+- ORBIT's SDR subsystem is receive-only; it has no transmitter functionality or transmit API.
+- The RTL-SDR capture command is invoked without a shell and writes raw I/Q samples only.
+- Capture settings are bounded by server-side frequency, sample-rate, duration, and output-size limits. These limits are resource controls, not a statement that every frequency or signal is lawful to receive.
 - Receiving satellite signals and decoding particular services may have legal, privacy, licensing, or contractual constraints; verify the rules for the signal and service.
 - Do not transmit, uplink, rebroadcast, jam, interfere with, or attempt to access protected communications.
 - Amateur-radio transmission requires the applicable Indian authorization and must follow its operating conditions.
