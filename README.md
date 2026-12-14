@@ -1,161 +1,261 @@
-# ORBIT — Autonomous Ground Station
+<div align="center">
 
-**An open-source, modular platform for satellite tracking, observation planning, and future antenna automation.**
+<img src="assets/orbit-logo.svg" alt="ORBIT — Autonomous Ground Station" width="620">
 
-ORBIT is a staged engineering project that starts as a software-only satellite tracking workstation and can grow into a physical ground station. It is designed to reuse existing computers and antennas where practical, keep hardware optional, and make every capability explicit about its data source and limitations.
+### An open-source, receive-first satellite ground station
 
-> **Current status: Phase 3 (receive-only foundation).** ORBIT includes public orbital catalogue ingestion, Skyfield pass prediction, a 3D Earth dashboard, a local SQLite observatory log, SDR device/tool discovery, bounded RTL-SDR IQ capture, a synthetic signal simulator, and FFT spectrum/waterfall analysis. SatDump offline processing for real RTL-SDR recordings is integrated, with initial NOAA APT and Meteor-M LRPT decoder profiles and validated profile-specific options. SatDump product discovery, safe image previews, and capture/job provenance are implemented. A software-only mount simulator, live satellite tracking, receive-capability profiles, signal metadata registry, and compatibility-aware mission planning/scheduling are implemented. Physical motor control is not implemented.
+Track satellites. Plan observations. Capture signals. Decode supported payloads.  
+A software-first observatory designed to grow into a safely controlled physical station.
 
-## Project goals
+[Quick start](#quick-start) · [Capabilities](#capabilities) · [Architecture](#architecture) · [Roadmap](docs/ROADMAP.md) · [Safety](docs/SAFETY.md)
 
-- Track satellites from public orbital element data.
-- Visualise current satellite positions on an interactive 3D Earth.
-- Search satellite records by name, NORAD catalogue number, or international designator.
-- Predict visible passes for a configured ground station.
-- Schedule observation sessions and maintain a searchable local history.
-- Record observation status, notes, actual times, and orbital-data provenance.
-- Export the observatory log as CSV or JSON.
-- Keep orbital calculations, UI, storage, and hardware drivers modular.
-- Capture raw receive-only SDR samples and retain recording metadata.
-- Add payload-specific decoding workflows as optional integrations.
-- Add a simulated hardware interface before connecting real motors.
-- Make safety interlocks mandatory before autonomous movement.
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![API](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-38BDF8)
+![Mode](https://img.shields.io/badge/Radio-receive--only-16A34A)
+![Hardware](https://img.shields.io/badge/Physical%20mount-not%20implemented-F59E0B)
 
-## What ORBIT is not
+</div>
 
-- It is not a satellite uplink or transmitter.
-- It does not provide internet-independent nationwide communication.
-- It cannot receive every satellite with one dish or one feed.
-- A DTH dish is only a reflector/platform; its LNB is not a universal satellite receiver.
-- A pass prediction does not guarantee reception, visibility through obstructions, or successful decoding.
+---
 
-## Roadmap
+## What is ORBIT?
 
-| Phase | Scope | Status |
-|---|---|---|
-| 0 | Requirements, architecture, safety model | Foundation |
-| 1 | Local catalogue, pass prediction, API, dashboard | Complete foundation |
-| 1.1 | Search, current positions, interactive 3D globe | Implemented; validation ongoing |
-| 2 | SQLite observation planner, session history, notes, CSV/JSON export | Implemented; reviewed pass-to-session scheduling available |
-| 3 | SDR discovery, bounded RTL-SDR IQ capture, synthetic simulator, capture history | Receive-only foundation and initial offline decoder profiles implemented |
-| 3 | SatDump decoder profiles and offline receive processing | Initial profiles implemented |
-| 4 | Hardware abstraction and simulated azimuth/elevation mount | Planned |
-| 5 | Physical mount, encoders, limit switches, emergency stop | Planned |
-| 6 | Autonomous scheduling, fault handling, long-term observatory | Planned |
+ORBIT is a modular satellite-observation platform. It brings orbital tracking, pass prediction, observatory session management, software mount simulation, receive-only software-defined radio (SDR), and offline payload processing into one local workstation.
 
-See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/SAFETY.md](docs/SAFETY.md).
+The project follows a **software-first, receive-only** development path: build and test the planning and data workflow before introducing physical motion hardware. The tracking and observatory foundation can run on an ordinary Linux desktop or laptop.
+
+> [!IMPORTANT]
+> **Current engineering boundary:** ORBIT can plan compatible receive missions, automatically operate its software mount simulator, and—when explicitly enabled and compatible RTL-SDR hardware is present—record bounded real I/Q segments and launch supported SatDump profiles. It does **not** control a physical antenna mount. There is no transmit or satellite-uplink implementation.
+
+## At a glance
+
+| Area | Current state |
+|---|---|
+| Satellite catalogue and orbital calculations | Implemented; public catalogue refresh and local cache |
+| Interactive 3D Earth dashboard | Implemented |
+| Pass prediction and observatory log | Implemented |
+| SDR discovery, bounded capture and signal analysis | Implemented; simulator and RTL-SDR paths |
+| SatDump offline processing | Implemented for curated initial NOAA APT / Meteor LRPT profiles |
+| Signal catalogue and compatibility-aware planning | Implemented; operator data plus attributed SatNOGS downlinks |
+| Autonomous scheduling and simulated tracking | Implemented with opt-in controls and stale-data gates |
+| Autonomous RTL-SDR acquisition and decoder orchestration | Implemented for supported profiles; bounded single-segment capture |
+| Physical motors, feedback sensors and hardwired interlocks | Not implemented |
+
+For exact task-level status, see the [roadmap](docs/ROADMAP.md). A checked software milestone does not imply physical hardware has been commissioned.
+
+## Capabilities
+
+### 01 — Satellite awareness
+- Refresh and cache public CelesTrak GP/OMM satellite records.
+- Search by satellite name, NORAD catalogue number, or international designator.
+- Calculate current sub-satellite positions and display them on an interactive 3D Earth.
+- Predict observer-specific rise, culmination, and set events with Skyfield.
+- Retain catalogue source and orbital-element epoch provenance.
+
+### 02 — Observatory operations
+- Schedule and review observation sessions.
+- Track planned, observing, completed, and skipped sessions.
+- Record actual observation times and operator notes.
+- View mission intelligence, chronological timelines, and linked assets.
+- Export the local observation log as CSV or JSON.
+- Keep the SQLite database on the ORBIT host; no cloud database is configured by default.
+
+### 03 — Receive-only SDR and signal analysis
+- Discover optional SoapySDR and RTL-SDR tooling.
+- Capture bounded unsigned 8-bit interleaved I/Q recordings (.cu8).
+- Use an explicitly labelled synthetic signal simulator without radio hardware.
+- Inspect recordings with FFT spectrum and waterfall analysis.
+- Enforce server-side frequency, sample-rate, duration, output-size, and single-active-capture limits.
+- Preserve capture metadata and observation provenance.
+
+### 04 — Offline decoding
+- Detect SatDump and report its version.
+- Run curated NOAA APT and Meteor LRPT pipeline profiles against completed real RTL-SDR recordings.
+- Validate profile-specific parameters before execution.
+- Discover supported image and metadata products.
+- Preview safe image products and link jobs/products to their source observation.
+
+A successful process exit is not proof that a product is scientifically valid. Consult [SDR setup and decoding notes](docs/SDR_SETUP.md).
+
+### 05 — Autonomous mission workflow
+- Combine orbital predictions with a station equipment profile and verified signal metadata.
+- Reject candidates when required signal information is missing or incompatible; do not guess frequencies or modes from orbital elements.
+- Schedule compatible passes with duplicate prevention.
+- Apply catalogue freshness and configuration gates before autonomous scheduling.
+- Track scheduled passes on the software-only azimuth/elevation simulator.
+- Optionally orchestrate compatible RTL-SDR capture and supported SatDump decoding when the receiver profile is enabled and hardware is detected.
+- Give manual controls and emergency-stop actions priority over simulated automation.
+
+The initial automatic receiver performs acquisition-time Doppler correction. Continuous Doppler retuning, multi-segment full-pass capture, and restart recovery remain future work.
+
+## Project visuals
+
+The diagrams describe the current software boundaries. They are engineering diagrams, not screenshots of a live station.
+
+<div align="center">
+<img src="docs/images/system-architecture.svg" alt="ORBIT system architecture" width="100%">
+<sub>System architecture · local services, data sources, receive pipeline and simulator boundary</sub>
+</div>
+
+<div align="center">
+<img src="docs/images/autonomy-workflow.svg" alt="ORBIT autonomous mission workflow" width="100%">
+<sub>Autonomous mission workflow · compatibility and safety gates before action</sub>
+</div>
+
+<div align="center">
+<img src="docs/images/receiver-pipeline.svg" alt="ORBIT receive and decode pipeline" width="100%">
+<sub>Receive pipeline · simulated data is kept separate from real RF recordings</sub>
+</div>
+
+## Architecture
+
+ORBIT is organised around a local FastAPI service. The browser dashboard calls the API; services handle catalogue refresh, orbital calculations, planning, persistence, receiver orchestration, and the software mount.
+
+**Core technologies:** Python 3.10+, FastAPI, Uvicorn, Skyfield, SQLite, NumPy, CesiumJS, RTL-SDR tools, optional SoapySDR discovery, and SatDump.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the detailed design.
 
 ## Quick start
 
-Requirements: Python 3.10 or newer.
+### Requirements
+- Python 3.10 or newer
+- Linux recommended (Zorin OS / Ubuntu instructions are available)
+- Internet access for initial dependency installation and public catalogue refresh
+- A modern browser
 
-```bash
+No SDR, Raspberry Pi, ESP32, dish, or motor hardware is needed to run the software foundation.
+
+### Install
+
+~~~bash
 git clone https://github.com/ijlaal1610/orbit.git
 cd orbit
+
 python3 -m venv .venv
 source .venv/bin/activate
+
+python -m pip install --upgrade pip
 pip install -e ".[dev]"
+
 cp .env.example .env
-uvicorn orbit.api:app --reload
-```
+~~~
 
-Open http://127.0.0.1:8000. The interactive dashboard uses CesiumJS and OpenStreetMap tiles, so the browser needs internet access for the 3D globe and map imagery. The local API and cached orbital calculations remain available separately.
+### Configure the station
 
-The API starts without a configured station. To calculate passes, edit `.env` and set a station latitude, longitude, and elevation. Use coordinates for the actual installation site; do not copy a guessed location. Current global satellite positions do not require a configured observer location.
+Edit .env and set the coordinates of the actual installation site:
 
-## Main API endpoints
+~~~dotenv
+ORBIT_STATION_NAME=
+ORBIT_LATITUDE=
+ORBIT_LONGITUDE=
+ORBIT_ELEVATION_M=
+# Optional; defaults to ./data
+ORBIT_DATA_DIR=./data
+~~~
 
-- `GET /api/health` — service status and configuration state.
-- `GET /api/station` — configured station metadata.
-- `GET /api/satellites?q=ISS&limit=100` — search catalogue by name, NORAD ID, or international designator.
-- `GET /api/positions?limit=150` — calculate current sub-satellite points from cached OMM records.
-- `POST /api/catalogue/refresh` — retrieve a public CelesTrak catalogue.
-- `GET /api/passes?norad_id=25544&hours=24` — predict passes for a satellite.
-- `GET /api/observations?status=planned&limit=200` — list observation sessions.
-- `GET /api/observations/intelligence?limit=100` — mission counts, next scheduled session, linked-asset totals, and a derived-state timeline (including overdue planned sessions).
-- `GET /api/observation-assets` — list recordings and decoder products linked to sessions.
-- `GET /api/observations/{id}/assets` — list assets attached to one session.
-- `POST /api/observations/{id}/assets` — attach a completed capture, SatDump job, or individual product.
-- `DELETE /api/observations/{id}/assets/{asset_link_id}` — remove an association without deleting the source file.
-- `POST /api/observations` — schedule an observation session.
-- `PATCH /api/observations/{id}` — update status, notes, or actual observation times.
-- `GET /api/observations/export?format=csv` — export sessions as CSV (also supports `json`).
-- `GET /api/sdr/devices` — discover SDR devices and installed tools.
-- `GET /api/sdr/captures` — list saved capture metadata.
-- `POST /api/sdr/captures` — start a bounded receive-only IQ capture (simulator or RTL-SDR).
-- `GET /api/sdr/captures/{id}` — inspect capture status.
-- `POST /api/sdr/captures/{id}/stop` — stop an active capture.
-- `GET /api/sdr/captures/{id}/spectrum` — calculate FFT spectrum and waterfall bins from a recording.
-- `GET /api/sdr/captures/{id}/download` — download raw IQ bytes.
-- `GET /api/satdump` — check SatDump availability and version.
-- `GET /api/satdump/profiles` — list curated decoder profiles and supported options.
-- `POST /api/satdump/jobs` — process a real RTL-SDR recording with a selected profile and optional validated parameters.
-- `GET /api/satdump/jobs` and `GET /api/satdump/jobs/{id}` — inspect decoder jobs.
-- `GET /api/satdump/jobs/{id}/products` — list supported image and metadata products.
-- `GET /api/satdump/jobs/{id}/products/{path}` — preview a safe image product from that job.
-- `GET /api/docs` — interactive OpenAPI documentation.
+Do not use guessed coordinates. The API can start without a configured observer, but pass prediction and station-relative automation require valid station coordinates.
 
-Observation times must include a timezone; the dashboard converts browser-local times to UTC before saving. Session data is stored in `ORBIT_DATA_DIR/observations.sqlite3` (default: `./data/observations.sqlite3`). It is not uploaded to a cloud service.
+### Run
 
-The background service refreshes the default CelesTrak active-satellite catalogue when it is six hours old, and pauses autonomous scheduling if the cache is older than 24 hours. Catalogue refresh uses public CelesTrak data and requires an internet connection. Once orbital elements are cached locally, position and pass calculations can run offline until the data becomes stale. Orbital elements age; always check their epoch and refresh when possible. Current positions are calculated snapshots, not continuous live telemetry.
+~~~bash
+uvicorn orbit.api:app --host 127.0.0.1 --port 8000 --reload
+~~~
 
-A static project demo is prepared in `docs/` for GitHub Pages; it is not a live backend. The local ORBIT dashboard and API still require a running Python host.
+Open the dashboard at http://127.0.0.1:8000 and API reference at http://127.0.0.1:8000/api/docs. The 3D globe and map imagery require browser internet access. The local API and cached orbital calculations can operate separately when offline.
 
-See [docs/SDR_SETUP.md](docs/SDR_SETUP.md) for receiver installation, capture format, and SatDump offline processing.
+For a complete Linux setup, see [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
-## GitHub Pages demo
+## Autonomous operation
 
-The static interactive demo is built from `docs/` and is separate from the local FastAPI application. The Pages deployment workflow is ready, but publishing still requires enabling **GitHub Actions** as the Pages source in repository settings. To enable publishing, open **Settings → Pages** for this repository and set **Build and deployment → Source** to **GitHub Actions**. The `Deploy ORBIT demo to GitHub Pages` workflow then publishes `docs/index.html` on updates to `main`. The demo does not provide live satellite data, SDR access, or SatDump execution.
+Autonomy is deliberately opt-in and layered. Configure the station, equipment profile, and verified signal catalogue before enabling scheduling. The planner only selects passes with compatible antenna/receiver metadata. It does not derive radio frequencies or protocols from TLE/OMM data.
 
-## Configuration
+The background scheduler refreshes public orbital data and pauses scheduling when the cache is stale. The software mount controller can track scheduled compatible passes in simulation. The separate receiver controller requires an enabled receiver profile, detected RTL-SDR hardware, and the real rtl_sdr executable; it has no simulated-radio fallback.
 
-See [.env.example](.env.example). ORBIT deliberately does not guess the station location. Set:
+Current automatic receiver limitations:
+- RTL-SDR is the only automatically controlled receiver backend.
+- Capture is bounded to 256 MiB per recording.
+- The current workflow records one bounded segment per pass.
+- Doppler correction is applied at acquisition, not continuously.
+- Curated NOAA APT / Meteor LRPT profiles are the supported automatic decoder paths.
+- Physical antenna movement is not implemented.
 
-- `ORBIT_STATION_NAME`
-- `ORBIT_LATITUDE`
-- `ORBIT_LONGITUDE`
-- `ORBIT_ELEVATION_M`
-- `ORBIT_DATA_DIR` (optional; defaults to `./data`)
+Read the [architecture](docs/ARCHITECTURE.md), [SDR setup](docs/SDR_SETUP.md), [roadmap](docs/ROADMAP.md), and [safety guidance](docs/SAFETY.md) before enabling unattended features.
 
-## Development
+## Data and API
 
-```bash
+The local data directory stores the orbital cache, observation database, capture files, and SatDump job outputs. The default observation database is ./data/observations.sqlite3. Large I/Q recordings and decoded products remain on the host.
+
+| Endpoint group | Purpose |
+|---|---|
+| /api/health, /api/station | Service and station state |
+| /api/satellites, /api/positions, /api/passes | Catalogue, positions and pass predictions |
+| /api/catalogue/refresh | Refresh public orbital records |
+| /api/observations, /api/observation-assets | Session history and provenance links |
+| /api/sdr/devices, /api/sdr/captures | Receiver discovery and capture control |
+| /api/satdump, /api/satdump/jobs | Decoder availability and offline jobs |
+| /api/mount/* | Software mount simulator and tracking controls |
+| /api/docs | Interactive OpenAPI reference |
+
+The dashboard converts browser-local observation times to UTC before saving. Internal timestamps are timezone-aware UTC.
+
+## Development and tests
+
+~~~bash
 pip install -e ".[dev]"
 pytest
-```
+~~~
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), review the [architecture](docs/ARCHITECTURE.md), and check the [roadmap](docs/ROADMAP.md) before proposing a change.
 
-## Software-only mount simulator
+## Roadmap
 
-The motorised development path includes a software-only azimuth/elevation simulator and live satellite pass tracking from cached orbital elements. It models shortest-path azimuth slews, independent axis rates, configurable elevation soft limits, live position estimates, a normal stop, and a latched emergency stop. It does not connect to GPIO, serial, USB, motor drivers, or a physical antenna mount.
+Major remaining engineering work includes:
+- Validate pass predictions against an established tracker at the installation site.
+- Expand orbital/API integration tests.
+- Document antenna/feed suitability by satellite and band.
+- Add mount collision-envelope modelling, telemetry heartbeat, and fault injection.
+- Design and commission physical mount hardware with feedback, hard limits, and hardwired emergency stop.
+- Add detailed autonomy decision logs, multi-segment full-pass capture, restart recovery, and continuous Doppler retuning.
 
-Optional settings: `ORBIT_MOUNT_ELEVATION_MIN_DEG` (default `0`), `ORBIT_MOUNT_ELEVATION_MAX_DEG` (default `90`), `ORBIT_MOUNT_AZIMUTH_RATE_DPS` (default `5`), and `ORBIT_MOUNT_ELEVATION_RATE_DPS` (default `3`). Azimuth is modelled as a full 0–360° wrap axis. These are simulation settings, not certified physical travel limits.
+See the [full roadmap](docs/ROADMAP.md) for task-level progress. Completed items should remain marked complete as the project advances.
 
-Enter a NORAD ID in the mount panel to track a satellite currently above the local horizon. ORBIT recalculates its topocentric azimuth/elevation on each dashboard poll and updates the simulated mount target. Tracking stops safely if the satellite drops below the horizon, exceeds configured elevation limits, or the operator stops it. This is a software simulation and does not drive physical hardware.
+## Safety, legal use, and scope
 
-API: `POST /api/mount/track`, `GET /api/mount/tracking`, `POST /api/mount/tracking/stop`, `GET /api/mount/status`, `POST /api/mount/move`, `POST /api/mount/stop`, `POST /api/mount/emergency-stop`, and `POST /api/mount/reset`.
+ORBIT is receive-first and does not implement satellite uplinks or radio transmission. Receiving and decoding particular signals may still be subject to legal, privacy, licensing, or contractual restrictions. Verify applicable Indian rules and service conditions before operating.
 
-## Legal and safety
+A motorised dish can cause serious mechanical injury. Software limits are not safety-rated. Physical automation must not be attempted without hardwired travel limits, an accessible physical emergency stop that removes motor power, safe cable routing, weather protection, and a tested manual recovery procedure.
 
-Use only receive-only workflows unless you have verified the applicable authorizations and operating conditions. Radio transmission, satellite uplinks, frequency use, and amateur-radio operation are regulated and depend on the service and equipment. See [docs/SAFETY.md](docs/SAFETY.md).
+The local API is intended for localhost use and is not an authenticated multi-user service. Do not expose it to the public internet without authentication and a security review.
 
-Autonomous movement must not be enabled on a physical mount until hard travel limits, an accessible emergency stop, safe cable routing, weather protection, and a tested manual recovery procedure are installed.
+Read [docs/SAFETY.md](docs/SAFETY.md).
+
+## Project documentation
+
+| Document | Contents |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | Components, data flows, autonomy and hardware boundaries |
+| [Roadmap](docs/ROADMAP.md) | Phase-by-phase implementation status |
+| [Installation](docs/INSTALLATION.md) | Linux installation, configuration and tests |
+| [SDR setup](docs/SDR_SETUP.md) | RTL-SDR, capture limits, SatDump and provenance |
+| [Safety](docs/SAFETY.md) | Radio, mechanical, electrical and privacy guidance |
+| [Contributing](CONTRIBUTING.md) | Contribution workflow |
+
+## Acknowledgements and data sources
+
+- [CelesTrak](https://celestrak.org/) — public GP/OMM orbital data.
+- [SatNOGS DB](https://db.satnogs.org/) — community-maintained satellite downlink metadata. Imported records retain source attribution and the dataset's CC BY-SA 4.0 terms.
+- [Skyfield](https://rhodesmill.org/skyfield/) — orbital calculations.
+- [SatDump](https://github.com/SatDump/SatDump) — satellite signal processing and decoding.
+
+Community signal records may be incomplete or inaccurate. Treat them as planning inputs that require verification, not guarantees of reception.
 
 ## License
 
-ORBIT is released under the MIT License. See [LICENSE](LICENSE).
+ORBIT is released under the [MIT License](LICENSE).
 
+---
 
-## Autonomous mission planning (software-first)
-
-ORBIT does not infer radio frequencies or decoding protocols from TLE/OMM orbital elements. Configure the station antenna and receiver frequency ranges, explicitly supported modulation and polarization in the autonomy equipment profile. Every signal entry must include a verification source, then maintain verified satellite channel information in the signal catalogue. ORBIT also imports active, confirmed downlink records from the public SatNOGS DB; this community-maintained dataset is attributed and retained under its CC BY-SA 4.0 terms. Community records can be incomplete or incorrect, so frequency and mode compatibility is a planning filter, not a guarantee of reception. Only passes whose signal metadata matches both the antenna and receiver are eligible. Missing or incompatible signal metadata means the satellite is rejected, not guessed.
-
-Set enabled=true in the equipment profile to allow the autonomous scheduling endpoint to create future observation sessions. An opt-in background scheduler checks every 15 minutes, refreshes the active CelesTrak catalogue every six hours, evaluates the next 48 hours, and schedules compatible passes with duplicate prevention. When a scheduled compatible pass enters its window, a separate controller automatically starts and updates simulated azimuth/elevation tracking every second. Manual controls and emergency stop take priority. The separate opt-in receiver controller now starts real RTL-SDR captures and supported SatDump jobs when compatible hardware is detected. The mount is still simulated; no physical motors are controlled. All operations remain receive-only.
-
-
-### Autonomous receiver orchestration
-
-The autonomous receiver has a separate opt-in profile. When enabled, ORBIT requires a detected RTL-SDR device and the real `rtl_sdr` executable. It estimates the instantaneous Doppler shift from orbital range rate at acquisition and tunes to the corrected compatible downlink frequency. This is a start-of-capture correction; continuous retuning during a long pass is still future work. It records a bounded real `.cu8` capture, associates the capture with its scheduled observation, and launches a curated SatDump profile only for explicitly supported APT/LRPT signals. NOAA APT profiles receive the known NOAA spacecraft number when the NORAD ID maps unambiguously. Completed decoder jobs and supported products are linked to the same observation.
-
-Capture size remains capped at 256 MiB per recording; duration is shortened to satisfy that cap. This initial implementation records one bounded segment per pass. A truncated segment is labelled and must not be treated as a complete pass recording. Only RTL-SDR is supported for autonomous capture at this stage; SoapySDR devices are discoverable but not yet controlled by the automatic receiver. The feature is disabled by default and has no simulated-radio fallback. The software mount remains a simulator.
+<div align="center">
+<sub>ORBIT · Observe carefully. Automate responsibly. Receive only.</sub>
+</div>
