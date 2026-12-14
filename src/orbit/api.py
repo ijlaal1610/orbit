@@ -16,6 +16,10 @@ from orbit.observations import (
     export_observations,
     initialise_database,
     list_observations,
+    link_observation_asset,
+    list_all_observation_assets,
+    list_observation_assets,
+    unlink_observation_asset,
     update_observation,
 )
 from orbit.passes import predict_passes, satellite_positions
@@ -178,6 +182,64 @@ def observations_update(observation_id: int, payload: dict) -> dict:
         raise HTTPException(status_code=404, detail="Observation not found")
     return {"observation": record}
 
+
+
+@app.get("/api/observation-assets")
+def observation_assets() -> dict:
+    """List all capture and SatDump assets linked to observation sessions."""
+    records = list_all_observation_assets(settings.data_dir)
+    return {"count": len(records), "assets": records}
+
+
+@app.get("/api/observations/{observation_id}/assets")
+def observation_assets_for_session(observation_id: int) -> dict:
+    records = list_observation_assets(settings.data_dir, observation_id)
+    if records is None:
+        raise HTTPException(status_code=404, detail="Observation not found")
+    return {"count": len(records), "assets": records}
+
+
+@app.post("/api/observations/{observation_id}/assets", status_code=201)
+def observation_asset_link(observation_id: int, payload: dict) -> dict:
+    asset_type = str(payload.get("asset_type", "")).strip()
+    asset_id = str(payload.get("asset_id", "")).strip()
+    relative_path = payload.get("relative_path")
+    try:
+        if asset_type == "capture":
+            capture = sdr_manager.get(asset_id)
+            if capture.get("status") not in {"completed", "stopped"}:
+                raise HTTPException(status_code=409, detail="Only finished captures can be linked")
+        elif asset_type in {"satdump_job", "product"}:
+            job = satdump_manager.get(asset_id)
+            if job.get("status") not in {"completed", "failed"}:
+                raise HTTPException(status_code=409, detail="Only finished SatDump jobs can be linked")
+            if asset_type == "product":
+                products = list_products(satdump_manager.job_dir, asset_id)
+                if not isinstance(relative_path, str) or not any(
+                    item["relative_path"] == relative_path for item in products
+                ):
+                    raise HTTPException(status_code=404, detail="SatDump product not found")
+        else:
+            raise ValueError("asset_type must be capture, satdump_job, or product")
+        record = link_observation_asset(
+            settings.data_dir, observation_id, asset_type, asset_id, relative_path
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Capture or SatDump job not found") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="SatDump output directory not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Observation not found")
+    return {"asset": record}
+
+
+@app.delete("/api/observations/{observation_id}/assets/{asset_link_id}")
+def observation_asset_unlink(observation_id: int, asset_link_id: int) -> dict:
+    if not unlink_observation_asset(settings.data_dir, observation_id, asset_link_id):
+        raise HTTPException(status_code=404, detail="Observation asset link not found")
+    return {"deleted": True, "asset_link_id": asset_link_id}
 
 @app.get("/api/observations/export")
 def observations_export(format: str = Query(default="csv", pattern="^(csv|json)$")) -> Response:
