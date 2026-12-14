@@ -26,6 +26,87 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+
+SATDUMP_PROFILES: tuple[dict[str, Any], ...] = (
+    {
+        "id": "noaa_apt",
+        "name": "NOAA APT",
+        "pipeline_id": "noaa_apt",
+        "satellite_family": "NOAA POES (legacy recordings)",
+        "signal_type": "Analog weather-image transmission",
+        "band": "VHF weather-satellite allocation around 137 MHz",
+        "frequency_guidance": "No fixed frequency is prescribed here. Confirm the satellite's current operational status and published downlink before tuning; this profile is also useful for archived recordings.",
+        "sample_rate_guidance": "No universal sample rate is asserted. Match the recording to the signal bandwidth and the installed SatDump pipeline requirements.",
+        "input_format": "cu8",
+        "required_parameters": [],
+        "optional_parameters": ["satellite_number", "start_timestamp", "align_timestamps", "sdrpp_noise_reduction", "save_unsynced"],
+        "notes": "SatDump documents satellite_number values 15, 18, and 19 for APT projection/overlay metadata. This ORBIT profile currently records the pipeline choice; pipeline-specific parameter entry is a later step.",
+        "availability": "Legacy service; verify that a target satellite is still transmitting before planning a live reception.",
+        "docs_url": "https://docs.satdump.org/md_docs_2pages_2Pipelines.html",
+    },
+    {
+        "id": "meteor_m2_lrpt",
+        "name": "Meteor-M2 LRPT 72k",
+        "pipeline_id": "meteor_m2_lrpt",
+        "satellite_family": "Meteor-M",
+        "signal_type": "Digital low-rate picture transmission",
+        "band": "VHF weather-satellite allocation around 137 MHz",
+        "frequency_guidance": "Confirm the specific spacecraft's current published downlink and operating status. Do not treat this band label as a tuning frequency.",
+        "sample_rate_guidance": "No universal sample rate is asserted. Match the recording to the signal bandwidth and the installed SatDump pipeline requirements.",
+        "input_format": "cu8",
+        "required_parameters": [],
+        "optional_parameters": ["satellite_number", "fill_missing", "max_fill_lines"],
+        "notes": "SatDump documents optional satellite_number overrides M2, M2-2, M2-3, and M2-4. This ORBIT profile currently records the pipeline choice; pipeline-specific parameter entry is a later step.",
+        "availability": "Transmission schedules and spacecraft health can change; verify current activity before planning a live reception.",
+        "docs_url": "https://docs.satdump.org/md_docs_2pages_2Pipelines.html",
+    },
+    {
+        "id": "meteor_m2x_lrpt",
+        "name": "Meteor-M2-X LRPT 72k",
+        "pipeline_id": "meteor_m2-x_lrpt",
+        "satellite_family": "Meteor-M2-X",
+        "signal_type": "Digital low-rate picture transmission",
+        "band": "VHF weather-satellite allocation around 137 MHz",
+        "frequency_guidance": "Confirm the specific spacecraft's current published downlink and operating status. Do not treat this band label as a tuning frequency.",
+        "sample_rate_guidance": "No universal sample rate is asserted. Match the recording to the signal bandwidth and the installed SatDump pipeline requirements.",
+        "input_format": "cu8",
+        "required_parameters": [],
+        "optional_parameters": ["satellite_number", "fill_missing", "max_fill_lines", "rs_usecheck"],
+        "notes": "SatDump documents this 72k pipeline separately from meteor_m2_lrpt. Keep Reed-Solomon checking enabled unless a well-understood decoding issue requires otherwise.",
+        "availability": "Transmission schedules and spacecraft health can change; verify current activity before planning a live reception.",
+        "docs_url": "https://docs.satdump.org/md_docs_2pages_2Pipelines.html",
+    },
+    {
+        "id": "meteor_m2x_lrpt_80k",
+        "name": "Meteor-M2-X LRPT 80k",
+        "pipeline_id": "meteor_m2-x_lrpt_80k",
+        "satellite_family": "Meteor-M2-X",
+        "signal_type": "Digital low-rate picture transmission (80k variant)",
+        "band": "VHF weather-satellite allocation around 137 MHz",
+        "frequency_guidance": "Confirm the specific spacecraft's current published downlink and operating status. Do not treat this band label as a tuning frequency.",
+        "sample_rate_guidance": "No universal sample rate is asserted. Match the recording to the signal bandwidth and the installed SatDump pipeline requirements.",
+        "input_format": "cu8",
+        "required_parameters": [],
+        "optional_parameters": ["satellite_number", "fill_missing", "max_fill_lines"],
+        "notes": "Use only when the recording is known to be the 80k variant; do not select it merely because the 72k pipeline fails.",
+        "availability": "Transmission schedules and spacecraft health can change; verify current activity before planning a live reception.",
+        "docs_url": "https://docs.satdump.org/md_docs_2pages_2Pipelines.html",
+    },
+)
+
+
+def list_satdump_profiles() -> list[dict[str, Any]]:
+    """Return a copy of the curated, documented SatDump profiles."""
+    return [dict(profile) for profile in SATDUMP_PROFILES]
+
+
+def get_satdump_profile(profile_id: str) -> dict[str, Any]:
+    for profile in SATDUMP_PROFILES:
+        if profile["id"] == profile_id:
+            return dict(profile)
+    raise SatDumpException(f"Unknown SatDump profile: {profile_id}")
+
+
 class SatDumpManager:
     def __init__(self, data_dir: Path):
         self.data_dir = data_dir
@@ -63,10 +144,13 @@ class SatDumpManager:
             result["message"] = f"SatDump was found but version detection failed: {type(exc).__name__}"
         return result
 
-    def start(self, capture_manager: CaptureManager, capture_id: str, pipeline_id: str) -> dict[str, Any]:
+    def start(self, capture_manager: CaptureManager, capture_id: str, pipeline_id: str, profile_id: str | None = None) -> dict[str, Any]:
         pipeline = str(pipeline_id).strip()
         if not PIPELINE_PATTERN.fullmatch(pipeline):
             raise SatDumpException("pipeline_id must contain only lowercase letters, numbers, and underscores")
+        profile = get_satdump_profile(profile_id) if profile_id else None
+        if profile and profile["pipeline_id"] != pipeline:
+            raise SatDumpException("The selected profile does not match the requested pipeline")
         executable = shutil.which("satdump")
         if not executable:
             raise SatDumpException("SatDump executable not found. Install SatDump and ensure it is on PATH.")
@@ -97,6 +181,9 @@ class SatDumpManager:
                 "id": job_id,
                 "capture_id": capture_id,
                 "pipeline_id": pipeline,
+                "profile_id": profile["id"] if profile else None,
+                "profile_name": profile["name"] if profile else None,
+                "profile_metadata": profile,
                 "status": "queued",
                 "created_at": _utc_now(),
                 "started_at": None,
